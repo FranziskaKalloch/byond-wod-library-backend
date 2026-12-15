@@ -1,3 +1,187 @@
-from django.test import TestCase
+import copy
+import json
+from io import StringIO
+from unittest.mock import patch
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase, Client, override_settings
+from workout_app.models import Workout, Category, Movement
 
-# Create your tests here.
+@override_settings(SECURE_SSL_REDIRECT=False, SESSION_COOKIE_SECURE=False, CSRF_COOKIE_SECURE=False, PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class LibraryTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = get_user_model().objects.create_superuser('admin@example.org','test-password')
+        cls.reader = get_user_model().objects.create_user('reader@example.org','test-password')
+        cls.staff = get_user_model().objects.create_user('staff@example.org','test-password',is_staff=True)
+        cls.payload = {'name':'T2B Skill','entryType':'exercise','collection':'gymnastics','category':'Gymnastic Bias','format':'Sonstiges','description':'Controlled practice','gymTypes':['Skill'],'gymTopics':['Toes-to-Bar']}
+
+    def setUp(self):
+        self.client = Client(enforce_csrf_checks=True)
+
+    def csrf(self):
+        return self.client.get('/api/session').json()['csrfToken']
+
+    def login(self, email='admin@example.org'):
+        response = self.client.post('/api/login',data=json.dumps({'email':email,'password':'test-password'}),content_type='application/json',HTTP_X_CSRF_TOKEN=self.csrf())
+        self.assertEqual(response.status_code,200,response.content)
+        self.token = response.json()['csrfToken']
+        return response
+
+    def write(self, method, path, payload=None):
+        return getattr(self.client,method)(path,data=json.dumps(payload or {}),content_type='application/json',HTTP_X_CSRF_TOKEN=self.token)
+
+    def create(self, **changes):
+        data = copy.deepcopy(self.payload)
+        data.update(changes)
+        return self.write('post','/api/workouts',data)
+
+    def test_anonymous_access_denied_and_session_uncached(self):
+        response = self.client.get('/api/session')
+        self.assertIsNone(response.json()['user'])
+        self.assertEqual(response['Cache-Control'],'no-store')
+        for path in ['/api/workouts','/api/categories','/api/movements','/api/options']:
+            response = self.client.get(path)
+            self.assertEqual(response.status_code,401)
+            self.assertEqual(response.json()['error']['code'],'not_authenticated')
+
+    def test_csrf_login_rotation_email_and_logout(self):
+        response = self.client.post('/api/login',data=json.dumps({'email':'admin@example.org','password':'test-password'}),content_type='application/json')
+        self.assertEqual(response.status_code,403)
+        self.assertEqual(response.json()['error']['code'],'csrf_failed')
+        old = self.client.cookies.get('csrftoken').value if 'csrftoken' in self.client.cookies else None
+        self.login('ADMIN@EXAMPLE.ORG')
+        self.assertTrue(self.client.get('/api/session').json()['user']['isAdmin'])
+        self.assertNotEqual(old,self.client.cookies['csrftoken'].value)
+        self.assertEqual(self.client.post('/api/workouts',data=self.payload,content_type='application/json').status_code,403)
+        response = self.write('post','/api/logout')
+        self.assertEqual(response.status_code,204)
+        self.assertEqual(response.content,b'')
+        self.assertEqual(self.client.get('/api/workouts').status_code,401)
+
+    def test_wrong_and_inactive_login(self):
+        for password in ['wrong','test-password']:
+            if password == 'test-password':
+                self.admin.is_active=False
+                self.admin.save()
+            response = self.client.post('/api/login',data=json.dumps({'email':'admin@example.org','password':password}),content_type='application/json',HTTP_X_CSRF_TOKEN=self.csrf())
+            self.assertEqual(response.status_code,401)
+            self.assertEqual(response.json()['error']['code'],'invalid_credentials')
+
+    def test_admin_crud_and_shared_reader_access(self):
+        self.login()
+        created = self.create()
+        self.assertEqual(created.status_code,201,created.content)
+        data = created.json()
+        self.assertIsInstance(data['id'],str)
+        self.assertEqual(data['publishedOn'],'')
+        self.assertIsNone(data['duration'])
+        path = '/api/workouts/'+data['id']
+        response = self.write('patch',path,{'name':'Updated','gymTopics':['Toes-to-Bar','Rings'],'gymTypes':['Skill','Strength']})
+        self.assertEqual(response.status_code,200,response.content)
+        self.assertEqual(response.json()['description'],'Controlled practice')
+        self.assertEqual(response.json()['gymTopics'],['Toes-to-Bar','Rings'])
+        self.login('reader@example.org')
+        self.assertEqual(self.client.get(path).json()['name'],'Updated')
+        self.assertEqual(len(self.client.get('/api/workouts').json()['workouts']),1)
+        self.assertFalse(self.client.get('/api/session').json()['user']['isAdmin'])
+        for method,url,payload in [('post','/api/workouts',self.payload),('patch',path,{'name':'No'}),('delete',path,{})]:
+            self.assertEqual(self.write(method,url,payload).status_code,403)
+        self.login('staff@example.org')
+        self.assertEqual(self.create().status_code,403)
+        self.login()
+        deleted = self.write('delete',path)
+        self.assertEqual(deleted.status_code,204)
+        self.assertEqual(deleted.content,b'')
+        self.assertEqual(self.client.get(path).status_code,404)
+
+    def test_catalogs_match_frontend(self):
+        self.login('reader@example.org')
+        self.assertEqual(len(self.client.get('/api/categories').json()['categories']),12)
+        movements = self.client.get('/api/movements').json()['movements']
+        self.assertEqual(len(movements),20)
+        self.assertTrue(any(x['name']=='Rings' for x in movements))
+        self.assertEqual(self.client.get('/api/options').json()['trainingTypes'],['Skill','Strength','Conditioning','Mixed'])
+
+    def test_cross_domain_and_partial_validation(self):
+        self.login()
+        for changes in [{'gymTypes':[]},{'gymTopics':['Snatch']},{'barbellTopics':['Snatch']},{'category':'Missing'},{'gymTypes':['Skill','Skill']}]:
+            self.assertEqual(self.create(**changes).status_code,400,changes)
+        response = self.create(barbellTopics=['Snatch'],barbellTypes=['Conditioning'])
+        self.assertEqual(response.status_code,201,response.content)
+        path = '/api/workouts/'+response.json()['id']
+        self.assertEqual(self.write('patch',path,{'gymTypes':[]}).status_code,400)
+        self.assertEqual(self.write('patch',path,{'gymTypes':['Strength']}).status_code,200)
+        self.assertEqual(self.client.get(path).json()['barbellTypes'],['Conditioning'])
+
+    def test_field_validation(self):
+        self.login()
+        for changes in [{'name':123},{'equipment':[123]},{'duration':'10'},{'duration':True},{'duration':0},{'duration':1000},{'description':'  '},{'equipment':['']},{'tags':'test'},{'notes':'x'*5001},{'id':'forged'},{'favorite':True},{'isAdmin':True},{'publishedOn':'2026-02-30'}]:
+            with self.subTest(changes=list(changes)):
+                self.assertEqual(self.create(**changes).status_code,400)
+        self.assertEqual(self.create(duration=10.5).status_code,201)
+
+    def test_daily_rules_and_transition(self):
+        self.login()
+        base = dict(collection='daily',gymTypes=[],gymTopics=[],duration=15,equipment=['Rower','DB'],publishedOn='2026-12-15')
+        response = self.create(**base)
+        self.assertEqual(response.status_code,201,response.content)
+        for changes in [{'equipment':['Langhantel']},{'duration':9},{'duration':21},{'gymTypes':['Skill']},{'barbellTopics':['Snatch'],'barbellTypes':['Conditioning']}]:
+            data = dict(base,**changes)
+            self.assertEqual(self.create(**data).status_code,400,changes)
+        self.assertEqual(self.create(**dict(base,duration=None,cap=20)).status_code,201)
+        original = self.create().json()
+        path = '/api/workouts/'+original['id']
+        self.assertEqual(self.write('patch',path,{'collection':'daily','duration':15}).status_code,400)
+        self.assertEqual(self.write('patch',path,base).status_code,200)
+
+    def test_errors_json_and_no_put(self):
+        self.login()
+        path = '/api/workouts/'+self.create().json()['id']
+        self.assertEqual(self.write('put',path,self.payload).status_code,405)
+        self.assertEqual(self.client.get('/api/no-such-route').json()['error']['code'],'not_found')
+        response = self.client.post('/api/workouts',data='{oops',content_type='application/json',HTTP_X_CSRF_TOKEN=self.token)
+        self.assertEqual(response.status_code,400)
+        self.assertIn('error',response.json())
+        with patch('workout_app.api.views.Options.get',side_effect=RuntimeError('sensitive database details')):
+            with self.assertLogs('core.api',level='ERROR'):
+                response = self.client.get('/api/options')
+        self.assertEqual(response.status_code,500)
+        self.assertNotIn('sensitive',response.content.decode())
+
+    def test_seeds_are_repeatable_without_overwriting(self):
+        call_command('seed_workouts',stdout=StringIO())
+        self.assertEqual(Workout.objects.count(),5)
+        Workout.objects.filter(pk='seed-1').update(name='My edit')
+        call_command('seed_workouts',stdout=StringIO())
+        self.assertEqual(Workout.objects.count(),5)
+        self.assertEqual(Workout.objects.get(pk='seed-1').name,'My edit')
+
+    def test_account_creation_form_and_case_insensitive_uniqueness(self):
+        from auth_app.admin import AccountCreationForm
+        from django.db import IntegrityError, transaction
+        form = AccountCreationForm(data={'email':'new@example.org','password1':'long-enough-random-123','password2':'long-enough-random-123'})
+        self.assertTrue(form.is_valid(),form.errors)
+        account = form.save()
+        self.assertFalse(account.is_staff)
+        self.assertFalse(account.is_superuser)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            get_user_model().objects.create_user('ADMIN@example.org','password')
+
+    @override_settings(DEBUG=True)
+    def test_local_frontend_only_serves_allowlisted_assets(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as directory:
+            (Path(directory)/'index.html').write_text('<h1>BYOND</h1>')
+            (Path(directory)/'.env').write_text('private')
+            with self.settings(FRONTEND_DIR=directory, ROOT_URLCONF='core.urls'):
+                # URL module may have been imported before DEBUG was enabled.
+                from core.frontend import frontend
+                from django.http import Http404
+                response = frontend(self.client.get('/api/session').wsgi_request)
+                self.assertEqual(response.status_code,200)
+                response.close()
+                for name in ['.env','../core/settings.py','README.md']:
+                    with self.assertRaises(Http404):
+                        frontend(self.client.get('/api/session').wsgi_request, name)

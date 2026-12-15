@@ -1,12 +1,17 @@
 # Local backend specification
 /.BACKEND-API.md
 /BACKEND-API.md
-
 # Local environment and secrets
 .env
 .env.*
 !.env.example
-
-# Local files
+# Python and local data
+.venv/
+__pycache__/
+*.py[cod]
+db.sqlite3*
+staticfiles/
+.coverage
+.pytest_cache/
 .DS_Store
 *.log

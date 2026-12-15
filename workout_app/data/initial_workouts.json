@@ -1,0 +1,225 @@
+[
+  {
+    "name": "Row und Front Squat Max Load",
+    "category": "Strength",
+    "format": "Intervalle",
+    "duration": 10,
+    "cap": null,
+    "description": "For Max Load\nEvery 2:30 Minute x4\n13/18cal Row\n3x Front Squats",
+    "movements": [
+      "Row",
+      "Rudern",
+      "Front Squat",
+      "Frontkniebeuge"
+    ],
+    "equipment": [
+      "Ruderergometer",
+      "Langhantel"
+    ],
+    "tags": [
+      "For Max Load",
+      "Strength",
+      "Squat",
+      "Kraft unter Vorermüdung"
+    ],
+    "score": "Maximale Last",
+    "notes": "4 Intervalle à 2:30 ergeben 10 Minuten. Die Zuordnung der 13/18 cal und die Wertung der Last (bester Satz oder andere Regel) wurden nicht angegeben.",
+    "id": "seed-1",
+    "source": "Deine Eingabe: Workout 1",
+    "status": "Entwurf",
+    "entryType": "workout",
+    "collection": "barbell",
+    "gymTopics": [],
+    "gymTypes": [],
+    "barbellTopics": [
+      "Front Squat"
+    ],
+    "barbellTypes": [
+      "Strength"
+    ],
+    "publishedOn": "",
+    "load": "",
+    "scaling": ""
+  },
+  {
+    "name": "Box Jump Over und DB Snatch AMRAP",
+    "category": "Mixed Modal",
+    "format": "AMRAP",
+    "duration": 16,
+    "cap": null,
+    "description": "AMRAP 16'\n10 Rounds of:\n10x Box Jump Overs\n10x alt. DB Power Snatches\n... into:\n100x Double Unders\n25x lateral Burpee over DB",
+    "movements": [
+      "Box Jump Over",
+      "Alternating DB Power Snatch",
+      "Double Under",
+      "Lateral Burpee over DB"
+    ],
+    "equipment": [
+      "Box",
+      "Kurzhantel",
+      "Springseil"
+    ],
+    "tags": [
+      "Engine",
+      "DB",
+      "Dumbbell",
+      "Seilspringen",
+      "Überkopf",
+      "Chipper"
+    ],
+    "score": "",
+    "notes": "Originalfolge übernommen. Offen: Wird nach den 25 Burpees erneut mit den 10 Runden begonnen? Wertung, DB-Last und Boxhöhe wurden nicht angegeben.",
+    "id": "seed-2",
+    "source": "Deine Eingabe: Workout 2",
+    "status": "Entwurf",
+    "entryType": "workout",
+    "collection": "main",
+    "gymTopics": [],
+    "gymTypes": [],
+    "barbellTopics": [],
+    "barbellTypes": [],
+    "publishedOn": "",
+    "load": "",
+    "scaling": ""
+  },
+  {
+    "name": "Hang Power und Gymnastics For Time",
+    "category": "Mixed Modal",
+    "format": "For Time",
+    "duration": null,
+    "cap": null,
+    "description": "For Time\n50x Hang Power Snatches / Hang Power Clean\nat Min 0:00 - 30x T2B\nat Min 3:30 - 15x T2B, 15x C2B\nat Min 7:00 - 10x T2B, 10x C2B, 10x BMU",
+    "movements": [
+      "Hang Power Snatch",
+      "Hang Power Clean",
+      "T2B",
+      "Toes-to-Bar",
+      "C2B",
+      "Chest-to-Bar",
+      "BMU",
+      "Bar Muscle-up"
+    ],
+    "equipment": [
+      "Langhantel",
+      "Rig / Klimmzugstange"
+    ],
+    "tags": [
+      "Gymnastics",
+      "Weightlifting",
+      "Grip",
+      "Unterbrechungen",
+      "Hinge",
+      "Überkopf"
+    ],
+    "score": "Zeit",
+    "notes": "Offen: Snatch oder Clean als Alternative bzw. Aufteilung? Die Regel für Unterbrechungen und ein Finish vor Minute 7:00 wurde nicht angegeben. Last, Zielzeit und Time Cap fehlen.",
+    "id": "seed-3",
+    "source": "Deine Eingabe: Workout 3",
+    "status": "Entwurf",
+    "entryType": "workout",
+    "collection": "gymnastics",
+    "gymTopics": [
+      "Toes-to-Bar",
+      "Bar Muscle-up"
+    ],
+    "gymTypes": [
+      "Conditioning"
+    ],
+    "barbellTopics": [
+      "Snatch",
+      "Clean"
+    ],
+    "barbellTypes": [
+      "Conditioning"
+    ],
+    "publishedOn": "",
+    "load": "",
+    "scaling": ""
+  },
+  {
+    "name": "Wall Walk und Handstand Walk Triplet",
+    "category": "Mixed Modal",
+    "format": "For Time",
+    "duration": null,
+    "cap": 15,
+    "description": "3 Rounds FOr TIme\n5x Wall Walks\n30x Walking Lunges\n15m Handstand WAlk\n30m Walking Lunges\nTC 15'",
+    "movements": [
+      "Wall Walk",
+      "Walking Lunge",
+      "Ausfallschritt",
+      "Handstand Walk"
+    ],
+    "equipment": [
+      "Wand",
+      "Freie Strecke"
+    ],
+    "tags": [
+      "Gymnastics",
+      "Handstand",
+      "Schulter",
+      "Überkopf",
+      "Lunge",
+      "Skill"
+    ],
+    "score": "Zeit / Leistung bei Time Cap",
+    "notes": "30 Wiederholungen und 30 Meter Walking Lunges als getrennte Blöcke unverändert übernommen. Ist der Einheitenwechsel beabsichtigt? Zielzeit und Last wurden nicht angegeben.",
+    "id": "seed-4",
+    "source": "Deine Eingabe: Workout 4",
+    "status": "Entwurf",
+    "entryType": "workout",
+    "collection": "gymnastics",
+    "gymTopics": [
+      "Handstand Walk",
+      "Wall Walk"
+    ],
+    "gymTypes": [
+      "Conditioning"
+    ],
+    "barbellTopics": [],
+    "barbellTypes": [],
+    "publishedOn": "",
+    "load": "",
+    "scaling": ""
+  },
+  {
+    "name": "Row Burpee Carry EMOM",
+    "category": "Endurance",
+    "format": "EMOM",
+    "duration": 20,
+    "cap": null,
+    "description": "EMOM x20\nMin 1: 30sec max distance row\nMin 2: 60sec Max burpee broad jumps\nmin 3: rest\nMin 4+5: Max distance Farmers Carry",
+    "movements": [
+      "Row",
+      "Rudern",
+      "Burpee Broad Jump",
+      "Farmers Carry",
+      "Farmer Carry"
+    ],
+    "equipment": [
+      "Ruderergometer",
+      "Carry-Gewichte (Art offen)",
+      "Freie Strecke"
+    ],
+    "tags": [
+      "Engine",
+      "Grip",
+      "Tragen",
+      "Intervalle",
+      "Kraftausdauer"
+    ],
+    "score": "Distanz je Disziplin; Gesamtwertung offen",
+    "notes": "20 Minuten als vier Wiederholungen des 5-Minuten-Zyklus interpretiert. Art und Last der Carry-Gewichte, Wertung der Burpee Broad Jumps und Wechselzeiten wurden nicht angegeben.",
+    "id": "seed-5",
+    "source": "Deine Eingabe: Workout 5",
+    "status": "Entwurf",
+    "entryType": "workout",
+    "collection": "main",
+    "gymTopics": [],
+    "gymTypes": [],
+    "barbellTopics": [],
+    "barbellTypes": [],
+    "publishedOn": "",
+    "load": "",
+    "scaling": ""
+  }
+]

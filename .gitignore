@@ -1,0 +1,12 @@
+# Local backend specification
+/.BACKEND-API.md
+/BACKEND-API.md
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Local files
+.DS_Store
+*.log

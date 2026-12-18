@@ -4,7 +4,7 @@ from rest_framework.permissions import BasePermission, IsAuthenticated, SAFE_MET
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from workout_app.models import Workout, Category, Movement
-from workout_app.constants import ENTRY_TYPES, COLLECTIONS, CATEGORIES, TRAINING_TYPES, FORMATS, SCORE_OPTIONS, FOCUS_OPTIONS
+from workout_app.constants import ENTRY_TYPES, COLLECTIONS, CATEGORIES, TRAINING_TYPES, FORMATS, SCORE_OPTIONS, FOCUS_OPTIONS, EQUIPMENT_GROUPS
 from .serializers import WorkoutSerializer
 
 class AdminWritesOnly(BasePermission):
@@ -41,4 +41,4 @@ class Movements(APIView):
 
 class Options(APIView):
     def get(self, request):
-        return Response({'workoutTypes':CATEGORIES, 'entryTypes':[{'value':k,'label':v} for k,v in ENTRY_TYPES.items()], 'collections':[{'value':k,'label':v} for k,v in COLLECTIONS.items()], 'trainingTypes':TRAINING_TYPES, 'formats':FORMATS, 'scoreOptions':SCORE_OPTIONS, 'focusOptions':FOCUS_OPTIONS})
+        return Response({'workoutTypes':CATEGORIES, 'entryTypes':[{'value':k,'label':v} for k,v in ENTRY_TYPES.items()], 'collections':[{'value':k,'label':v} for k,v in COLLECTIONS.items()], 'trainingTypes':TRAINING_TYPES, 'formats':FORMATS, 'scoreOptions':SCORE_OPTIONS, 'focusOptions':FOCUS_OPTIONS, 'equipmentGroups':EQUIPMENT_GROUPS})

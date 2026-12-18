@@ -219,3 +219,16 @@ class LibraryTests(TestCase):
         self.assertEqual(response.json()['equipment'],['Barbell','Sandbags','Yoke','D-Balls','Sled'])
         response = self.write('patch','/api/workouts/'+response.json()['id'],{'score':'Custom scoring rule'})
         self.assertEqual(response.json()['score'],'Custom scoring rule')
+
+    def test_complete_equipment_catalog_and_legacy_names(self):
+        self.login()
+        groups = self.client.get('/api/options').json()['equipmentGroups']
+        names = [name for values in groups.values() for name in values]
+        required = ['Dumbbells','Kettlebells','Barbell','Box','Wall Ball','Rope','Resistance Bands','Ski Erg','Rower','Assault Runner','Echo Bike','Assault Bike','Sandbags','D-Balls','Sled','Low Bar','Rings','Dip Bars','Odd Objects']
+        for name in required:
+            self.assertIn(name,names)
+        self.assertEqual(len(names),len(set(names)))
+        self.assertFalse(any('Carry weights' in name for name in names))
+        response = self.create(equipment=['Carry weights (unspecified)','Odd Objects','Air Runner','Skie Erg','Dip Barren'])
+        self.assertEqual(response.status_code,201,response.content)
+        self.assertEqual(response.json()['equipment'],['Odd Objects','Assault Runner','Ski Erg','Dip Bars'])

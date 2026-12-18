@@ -34,4 +34,31 @@ class LibraryMigrationTests(TransactionTestCase):
             self.assertTrue(get_user_model().objects.filter(pk=account.pk).exists())
             self.assertEqual(apps.get_model('workout_app','Category').objects.count(),6)
         finally:
-            MigrationExecutor(connection).migrate(current)
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class EquipmentMigrationTests(TransactionTestCase):
+    def test_equipment_update_preserves_workout_content_and_timestamp(self):
+        previous = [('workout_app', '0003_remove_workout_entry_type_workout_rounds_and_more')]
+        current = [('workout_app', '0004_normalize_equipment_names')]
+        executor = MigrationExecutor(connection)
+        executor.migrate(previous)
+        try:
+            apps = executor.loader.project_state(previous).apps
+            Category = apps.get_model('workout_app','Category')
+            Workout = apps.get_model('workout_app','Workout')
+            workout = Workout.objects.create(id='equipment-migration',name='Keep my workout',category=Category.objects.get(name='Workout'),collection='main',format='EMOM',description='Original prescription',notes='Keep my notes',equipment=['Carry weights (unspecified)','Odd Objects','Air Runner','Skie Erg','Dip Barren','Rope','Rope'])
+            timestamp = workout.updated_at
+            executor = MigrationExecutor(connection)
+            executor.migrate(current)
+            apps = executor.loader.project_state(current).apps
+            updated = apps.get_model('workout_app','Workout').objects.get(pk=workout.pk)
+            self.assertEqual(updated.equipment,['Odd Objects','Assault Runner','Ski Erg','Dip Bars','Rope'])
+            self.assertEqual(updated.name,'Keep my workout')
+            self.assertEqual(updated.description,'Original prescription')
+            self.assertEqual(updated.notes,'Keep my notes')
+            self.assertEqual(updated.updated_at,timestamp)
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())

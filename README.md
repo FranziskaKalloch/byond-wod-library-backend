@@ -1,6 +1,6 @@
 # BYOND Workout Library Backend
 
-Django REST API for one shared workout library. Signed-in users can browse; active superusers can create, edit and delete. Four domain models: User, Workout, Category and Movement.
+Django REST API for one shared workout library. Signed-in users can browse; active superusers can create, edit and delete. Six domain models: User, Workout, Category, Movement, Favorite and WorkoutLog. The app is a workout library; the separate BYOND Training project covers training design.
 
 ## Classification
 
@@ -35,7 +35,7 @@ python manage.py createsuperuser
 python manage.py runserver 127.0.0.1:8000
 ```
 
-Open http://127.0.0.1:8000/. The DEBUG-only frontend route serves public assets from the neighboring frontend folder; override FRONTEND_DIR for another location. Create reader accounts at `/admin/`, without staff or superuser flags. No public registration is exposed. `seed_workouts` adds the original five workouts only when their IDs are absent.
+Open http://127.0.0.1:8000/. The DEBUG-only frontend route serves public assets from the neighboring frontend folder; override FRONTEND_DIR for another location. Athletes register themselves using Create Account. Django admin can also create normal accounts without staff or superuser flags. `seed_workouts` adds the original five workouts only when their IDs are absent.
 
 ## API
 
@@ -44,12 +44,21 @@ Paths have no trailing slash. Authentication uses Django session cookies. GET `/
 | Method | Path | Access |
 | --- | --- | --- |
 | GET | `/api/session` | Public |
+| POST | `/api/register` | Public self-registration, CSRF |
 | POST | `/api/login` | Public, CSRF |
 | POST | `/api/logout` | Signed in, CSRF |
 | GET | `/api/workouts` | Signed in, full library |
 | POST | `/api/workouts` | Superuser |
 | GET | `/api/workouts/{id}` | Signed in |
 | PATCH / DELETE | `/api/workouts/{id}` | Superuser |
+| GET | `/api/dashboard` | Own summary and recent logs |
+| GET | `/api/favorites` | Own favorite IDs |
+| PUT | `/api/favorites/{workoutId}` | Own bookmark, CSRF |
+| GET / POST | `/api/logs` | Own results, CSRF for writes |
+| GET / PATCH / DELETE | `/api/logs/{id}` | Own result, CSRF for writes |
+| POST | `/api/password-reset` | Email recovery, currently deferred; CSRF |
+| POST | `/api/password-reset/validate` | Validate reset link, CSRF |
+| POST | `/api/password-reset/confirm` | Reset password, CSRF |
 | GET | `/api/categories` | Signed in, six Workout Types |
 | GET | `/api/movements` | Signed in |
 | GET | `/api/options` | Signed in |
@@ -118,3 +127,8 @@ Restart Passenger after saving the private configuration. For STARTTLS on port 5
 Signed-in users start on Dashboard: a welcome message, their account email, counts of logged sessions and favorites, available workout count and the five latest logs. Actions open the workout, edit its result or navigate to favorites, the library, the full log and timer. New accounts get an empty-state invitation to log their first session. Dashboard refreshes with the connected library every 15 seconds and after personal result/bookmark changes. Logging out or changing accounts clears previous dashboard data; stale responses from another account are ignored.
 
 GET `/api/dashboard` requires authentication and returns `summary` (`totalLogs`, `favorites`, `availableWorkouts`) and `recentLogs` using the existing log serializer. Only the current user's logs and favorite count are queried. Workout totals reflect the shared library. Deleting a workout preserves its historical log snapshot.
+
+
+### Project reference
+
+Start new chats from the parent `byond_wod_library` folder and read `../PROJECT_REFERENCE.md`. This is a workout library. BYOND Training is a separate project. Email delivery for password recovery is intentionally deferred until later; no BYOND sender mailbox is configured yet.

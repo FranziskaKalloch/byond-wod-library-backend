@@ -27,11 +27,11 @@ def api_exception_handler(exc, context):
     response = exception_handler(exc, context)
     if response is None:
         logger.exception('Unhandled library API error')
-        return error('server_error', 'Ein interner Serverfehler ist aufgetreten.', 500)
+        return error('server_error', 'An internal server error occurred.', 500)
     status = response.status_code
     codes = {400:'validation_error',401:'not_authenticated',403:'permission_denied',404:'not_found',405:'method_not_allowed',415:'unsupported_media_type',429:'throttled'}
     code = 'csrf_failed' if getattr(exc, 'library_csrf', False) else codes.get(status,'request_error')
-    message = {400:'Bitte überprüfe deine Angaben.',401:'Bitte melde dich an.',403:'Keine Berechtigung für diese Aktion.',404:'Eintrag nicht vorhanden.',405:'Diese Methode ist nicht vorgesehen.'}.get(status, 'Die Anfrage konnte nicht verarbeitet werden.')
+    message = {400:'Please check your entries.',401:'Please sign in.',403:'You do not have permission for this action.',404:'Entry not found.',405:'This method is not allowed.'}.get(status, 'The request could not be processed.')
     result = error(code, message, status, response.data if status == 400 else None)
     for key, value in response.items():
         if key.lower() not in ('content-type', 'content-length'):
@@ -39,10 +39,10 @@ def api_exception_handler(exc, context):
     return result
 
 def csrf_failure(request, reason=''):
-    return error('csrf_failed', 'Die Sicherheitsprüfung ist fehlgeschlagen. Bitte lade die Sitzung neu.', 403)
+    return error('csrf_failed', 'The security check failed. Please refresh your session.', 403)
 
 def not_found(request, *args, **kwargs):
-    return error('not_found', 'Endpunkt nicht vorhanden.', 404)
+    return error('not_found', 'Endpoint not found.', 404)
 
 class ApiResponseMiddleware:
     def __init__(self, get_response):
@@ -54,11 +54,14 @@ class ApiResponseMiddleware:
             if not request.path.startswith('/api/'):
                 raise
             logger.exception('Unhandled API error')
-            response = error('server_error', 'Ein interner Serverfehler ist aufgetreten.', 500)
+            response = error('server_error', 'An internal server error occurred.', 500)
         if request.path.startswith('/api/'):
             if response.status_code >= 400 and not response.get('Content-Type','').startswith('application/json'):
-                response = error('server_error' if response.status_code >= 500 else 'request_error', 'Die Anfrage konnte nicht verarbeitet werden.', response.status_code)
+                response = error('server_error' if response.status_code >= 500 else 'request_error', 'The request could not be processed.', response.status_code)
             response['Cache-Control'] = 'no-store'
+            from django.conf import settings
+            if getattr(settings, 'DEPLOYMENT_REVISION', ''):
+                response['X-BYOND-Revision'] = settings.DEPLOYMENT_REVISION
             if response.get('Content-Type','').startswith('application/json'):
                 response['Content-Type'] = 'application/json; charset=utf-8'
         return response

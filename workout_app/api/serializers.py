@@ -3,11 +3,17 @@ import unicodedata
 from django.db import models
 from rest_framework import serializers
 from workout_app.models import Workout, Category, Movement
-from workout_app.constants import TRAINING_TYPES, DAILY_EQUIPMENT
+from workout_app.constants import TRAINING_TYPES, DAILY_EQUIPMENT, ENTRY_TYPES, LEGACY_FORMATS, EQUIPMENT_ALIASES, LEGACY_CATEGORIES, FOCUS_ALIASES
 
 class StrictCharField(serializers.CharField):
     def to_internal_value(self, value):
         if not isinstance(value, str):
+            self.fail('invalid')
+        return super().to_internal_value(value)
+
+class RoundsField(serializers.IntegerField):
+    def to_internal_value(self, value):
+        if isinstance(value, bool) or not isinstance(value, int):
             self.fail('invalid')
         return super().to_internal_value(value)
 
@@ -36,8 +42,12 @@ class WorkoutSerializer(serializers.ModelSerializer):
         models.CharField: StrictCharField,
         models.TextField: StrictCharField,
     }
-    entryType = serializers.ChoiceField(choices=['workout','exercise'], source='entry_type')
+    entryType = serializers.SerializerMethodField()
+
+    def get_entryType(self, instance):
+        return {'Skill':'exercise','Strength':'exercise'}.get(instance.category.name,'workout')
     category = serializers.SlugRelatedField(slug_field='name', queryset=Category.objects.all())
+    rounds = RoundsField(min_value=1, max_value=1000, allow_null=True, required=False)
     duration = MinutesField(min_value=1, max_value=999, allow_null=True, required=False)
     cap = MinutesField(min_value=1, max_value=999, allow_null=True, required=False)
     movements = text_list()
@@ -53,12 +63,22 @@ class WorkoutSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Workout
-        fields = ['id','name','entryType','collection','category','format','duration','cap','description','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','load','scaling','score','source','notes','status','createdAt','updatedAt']
+        fields = ['id','name','entryType','collection','category','format','rounds','duration','cap','description','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','load','scaling','score','source','notes','status','createdAt','updatedAt']
         read_only_fields = ['id']
 
     def to_internal_value(self, data):
         if not isinstance(data, dict):
             raise serializers.ValidationError({'non_field_errors':['Expected a JSON object.']})
+        data = dict(data)
+        old_type = data.pop('entryType', None)
+        if isinstance(data.get('category'), str):
+            original = data['category']
+            data['category'] = LEGACY_CATEGORIES.get(original, original)
+            if old_type in ('exercise', 'skill', 'strength') and original in LEGACY_CATEGORIES:
+                types = data.get('gymTypes', []) + data.get('barbellTypes', []) if isinstance(data.get('gymTypes', []), list) and isinstance(data.get('barbellTypes', []), list) else []
+                data['category'] = 'Strength' if old_type == 'strength' or 'Strength' in types else 'Skill'
+        if isinstance(data.get('format'), str):
+            data['format'] = LEGACY_FORMATS.get(data['format'], data['format'])
         invalid = set(data) - {k for k,v in self.fields.items() if not v.read_only}
         if invalid:
             raise serializers.ValidationError({k:['Unknown or read-only field.'] for k in sorted(invalid)})
@@ -73,33 +93,43 @@ class WorkoutSerializer(serializers.ModelSerializer):
             value = getattr(self.instance, key)
             return list(value.all()) if key.endswith('_topics') else value
         errors = {}
+        rounds = current('rounds')
+        if current('format') == 'Rounds For Time' and rounds is None:
+            errors['rounds'] = ['Select the number of rounds.']
+        elif current('format') != 'Rounds For Time':
+            attrs['rounds'] = None
         collection = current('collection')
         for domain, short in [('gym','gym'),('barbell','barbell')]:
             types = current(f'{domain}_types', [])
             topics = current(f'{domain}_topics', [])
             field = f'{short}Types'
             if (topics or collection == ('gymnastics' if domain == 'gym' else 'barbell')) and not types:
-                errors[field] = ['Mindestens eine Trainingsart erforderlich.']
+                errors[field] = ['Select at least one training type.']
             if len(types) != len(set(types)):
-                errors[field] = ['Doppelte Werte sind nicht erlaubt.']
+                errors[field] = ['Duplicate values are not allowed.']
             if len(topics) != len(set(t.pk for t in topics)):
-                errors[f'{short}Topics'] = ['Doppelte Werte sind nicht erlaubt.']
+                errors[f'{short}Topics'] = ['Duplicate values are not allowed.']
         if collection == 'daily':
             for key, api in [('gym_types','gymTypes'),('gym_topics','gymTopics'),('barbell_types','barbellTypes'),('barbell_topics','barbellTopics')]:
                 if current(key, []):
-                    errors[api] = ['Daily Workouts haben keine Gymnastics-/Barbell-Zuordnungen.']
+                    errors[api] = ['Daily workouts cannot have Gymnastics or Barbell assignments.']
             minutes = current('duration')
             if minutes is None:
                 minutes = current('cap')
             if minutes is None or not 10 <= minutes <= 20:
-                errors['duration'] = ['Daily Workouts benötigen 10 bis 20 Minuten Dauer oder Time Cap.']
+                errors['duration'] = ['Daily workouts require 10–20 minutes of duration or time cap.']
             allowed = {norm(x) for x in DAILY_EQUIPMENT}
             if any(norm(x) not in allowed for x in current('equipment', [])):
-                errors['equipment'] = ['Für Daily sind Ergometer, Körpergewicht, Kurzhanteln und vorgesehenes Zubehör erlaubt.']
+                errors['equipment'] = ['Daily workouts allow ergs, bodyweight, dumbbells and supported accessories.']
         elif current('published_on'):
-            errors['publishedOn'] = ['Ein Ausgabedatum ist nur für Daily Workouts möglich.']
+            errors['publishedOn'] = ['A publication date is only available for Daily workouts.']
         if errors:
             raise serializers.ValidationError(errors)
+        for key in ('movements', 'equipment'):
+            if key in attrs:
+                attrs[key] = list(dict.fromkeys(EQUIPMENT_ALIASES.get(value, value) for value in attrs[key]))
+        if 'tags' in attrs:
+            attrs['tags'] = list(dict.fromkeys(FOCUS_ALIASES.get(value, value) for value in attrs['tags']))
         return attrs
 
     def to_representation(self, instance):

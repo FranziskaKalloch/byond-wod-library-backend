@@ -1,0 +1,37 @@
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TransactionTestCase
+from django.contrib.auth import get_user_model
+
+
+class LibraryMigrationTests(TransactionTestCase):
+    def test_existing_library_and_accounts_survive_unified_types(self):
+        previous = [('workout_app', '0002_catalogs')]
+        current = [('workout_app', '0003_remove_workout_entry_type_workout_rounds_and_more')]
+        executor = MigrationExecutor(connection)
+        executor.migrate(previous)
+        try:
+            apps = executor.loader.project_state(previous).apps
+            Category = apps.get_model('workout_app','Category')
+            Workout = apps.get_model('workout_app','Workout')
+            category = Category.objects.create(name='Mixed Modal')
+            account = get_user_model().objects.create_user('migration-test@example.invalid','test-only')
+            Workout.objects.create(id='old-rounds',name='Original',entry_type='workout',collection='main',category=category,format='For Time',description='5 Rounds For Time\n10 Deadlifts',notes='Keep this note.',equipment=['Langhantel'],tags=['DB','Dumbbell','Grip'],score='Zeit')
+            Workout.objects.create(id='old-drill',name='Strict pull-ups',entry_type='exercise',collection='gymnastics',category=category,format='Sätze / Wiederholungen',description='5 x 5',gym_types=['Strength'])
+            executor = MigrationExecutor(connection)
+            executor.migrate(current)
+            apps = executor.loader.project_state(current).apps
+            NewWorkout = apps.get_model('workout_app','Workout')
+            updated = NewWorkout.objects.get(pk='old-rounds')
+            self.assertEqual(updated.format,'Rounds For Time')
+            self.assertEqual(updated.rounds,5)
+            self.assertEqual(updated.category.name,'Workout')
+            self.assertEqual(updated.notes,'Keep this note.')
+            self.assertEqual(updated.equipment,['Barbell'])
+            self.assertEqual(updated.tags,['Dumbbell','Grip Bias'])
+            self.assertEqual(updated.score,'Total Time (lower is better)')
+            self.assertEqual(NewWorkout.objects.get(pk='old-drill').category.name,'Strength')
+            self.assertTrue(get_user_model().objects.filter(pk=account.pk).exists())
+            self.assertEqual(apps.get_model('workout_app','Category').objects.count(),6)
+        finally:
+            MigrationExecutor(connection).migrate(current)

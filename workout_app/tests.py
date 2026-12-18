@@ -97,7 +97,7 @@ class LibraryTests(TestCase):
 
     def test_catalogs_match_frontend(self):
         self.login('reader@example.org')
-        self.assertEqual(len(self.client.get('/api/categories').json()['categories']),12)
+        self.assertEqual(len(self.client.get('/api/categories').json()['categories']),6)
         movements = self.client.get('/api/movements').json()['movements']
         self.assertEqual(len(movements),20)
         self.assertTrue(any(x['name']=='Rings' for x in movements))
@@ -185,3 +185,37 @@ class LibraryTests(TestCase):
                 for name in ['.env','../core/settings.py','README.md']:
                     with self.assertRaises(Http404):
                         frontend(self.client.get('/api/session').wsgi_request, name)
+
+    def test_unified_workout_types_and_formats(self):
+        self.login()
+        types = ['Workout','Skill','Strength','Conditioning','Endurance','Muscle Endurance']
+        self.assertEqual([x['name'] for x in self.client.get('/api/categories').json()['categories']], types)
+        for category in types:
+            response = self.create(category=category)
+            self.assertEqual(response.status_code,201,response.content)
+            self.assertEqual(response.json()['category'],category)
+        opts = self.client.get('/api/options').json()
+        self.assertEqual(opts['workoutTypes'],types)
+        self.assertIn('Tabata',opts['formats'])
+        self.assertIn('Sets and Reps',opts['formats'])
+        self.assertNotIn('Sonstiges',opts['formats'])
+        self.assertEqual(len(opts['scoreOptions']),5)
+
+    def test_rounds_are_required_for_rounds_for_time(self):
+        self.login()
+        for value in [None,0,1.5,True,'3',1001]:
+            response = self.create(format='Rounds For Time',rounds=value)
+            self.assertEqual(response.status_code,400,(value,response.content))
+        response = self.create(format='Rounds For Time',rounds=5)
+        self.assertEqual(response.status_code,201,response.content)
+        path = '/api/workouts/'+response.json()['id']
+        self.assertEqual(self.write('patch',path,{'name':'Retain rounds'}).json()['rounds'],5)
+        self.assertIsNone(self.write('patch',path,{'format':'Tabata'}).json()['rounds'])
+
+    def test_english_equipment_and_custom_score(self):
+        self.login()
+        response = self.create(category='Workout',equipment=['Langhantel','Sandbags','Yoke','D-Balls','Sled'],score='Total Reps (higher is better)')
+        self.assertEqual(response.status_code,201,response.content)
+        self.assertEqual(response.json()['equipment'],['Barbell','Sandbags','Yoke','D-Balls','Sled'])
+        response = self.write('patch','/api/workouts/'+response.json()['id'],{'score':'Custom scoring rule'})
+        self.assertEqual(response.json()['score'],'Custom scoring rule')

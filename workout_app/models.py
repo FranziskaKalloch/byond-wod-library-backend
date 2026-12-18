@@ -1,6 +1,6 @@
 import uuid
 from django.db import models
-from .constants import COLLECTIONS, ENTRY_TYPES, FORMATS
+from .constants import COLLECTIONS, ENTRY_TYPES, FORMATS, LEGACY_SUPPORTED_FORMATS
 
 def workout_id():
     return str(uuid.uuid4())
@@ -24,10 +24,10 @@ class Workout(models.Model):
     """A shared workout or drill with independent training types and focus relations."""
     id = models.CharField(primary_key=True, max_length=64, default=workout_id, editable=False)
     name = models.CharField(max_length=160)
-    entry_type = models.CharField(max_length=10, choices=list(ENTRY_TYPES.items()))
     collection = models.CharField(max_length=20, choices=list(COLLECTIONS.items()))
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='workouts')
-    format = models.CharField(max_length=40, choices=[(x,x) for x in FORMATS])
+    format = models.CharField(max_length=40, choices=[(x,x) for x in FORMATS + LEGACY_SUPPORTED_FORMATS])
+    rounds = models.PositiveSmallIntegerField(null=True, blank=True)
     duration = models.FloatField(null=True, blank=True)
     cap = models.FloatField(null=True, blank=True)
     description = models.TextField(max_length=15000)

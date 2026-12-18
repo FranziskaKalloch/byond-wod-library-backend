@@ -4,11 +4,11 @@ from rest_framework.permissions import BasePermission, IsAuthenticated, SAFE_MET
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from workout_app.models import Workout, Category, Movement
-from workout_app.constants import ENTRY_TYPES, COLLECTIONS, TRAINING_TYPES, FORMATS
+from workout_app.constants import ENTRY_TYPES, COLLECTIONS, CATEGORIES, TRAINING_TYPES, FORMATS, SCORE_OPTIONS, FOCUS_OPTIONS
 from .serializers import WorkoutSerializer
 
 class AdminWritesOnly(BasePermission):
-    message = 'Nur der Admin darf Workouts hinzufügen, bearbeiten oder löschen.'
+    message = 'Only an admin can add, edit or delete workouts.'
     def has_permission(self, request, view):
         return request.method in SAFE_METHODS or (request.user.is_active and request.user.is_superuser)
 
@@ -32,7 +32,8 @@ class WorkoutDetail(WorkoutQueryset, generics.RetrieveUpdateDestroyAPIView):
 
 class Categories(APIView):
     def get(self, request):
-        return Response({'categories':list(Category.objects.order_by('pk').values('id','name'))})
+        catalog = {item['name']: item for item in Category.objects.values('id','name')}
+        return Response({'categories':[catalog[name] for name in CATEGORIES if name in catalog]})
 
 class Movements(APIView):
     def get(self, request):
@@ -40,4 +41,4 @@ class Movements(APIView):
 
 class Options(APIView):
     def get(self, request):
-        return Response({'entryTypes':[{'value':k,'label':v} for k,v in ENTRY_TYPES.items()], 'collections':[{'value':k,'label':v} for k,v in COLLECTIONS.items()], 'trainingTypes':TRAINING_TYPES, 'formats':FORMATS})
+        return Response({'workoutTypes':CATEGORIES, 'entryTypes':[{'value':k,'label':v} for k,v in ENTRY_TYPES.items()], 'collections':[{'value':k,'label':v} for k,v in COLLECTIONS.items()], 'trainingTypes':TRAINING_TYPES, 'formats':FORMATS, 'scoreOptions':SCORE_OPTIONS, 'focusOptions':FOCUS_OPTIONS})

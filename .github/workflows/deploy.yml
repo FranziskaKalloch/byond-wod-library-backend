@@ -1,0 +1,92 @@
+name: Verify and deploy BYOND backend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: byond-backend-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SECRET_KEY: ci-validation-key-not-for-production-6ec595e5
+      DEBUG: 'false'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Validate backend and migrations
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py test --verbosity 1
+      - name: Build Linux Python 3.13 runtime
+        run: |
+          python -m pip install --only-binary=:all: --target build/vendor -r requirements.txt
+          python scripts/build_release.py --vendor build/vendor --revision "$GITHUB_SHA"
+      - name: Check deployment secrets
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          DEPLOY_HOST: ${{ secrets.HOST }}
+          DEPLOY_USERNAME: ${{ secrets.USERNAME }}
+          DEPLOY_PASSWORD: ${{ secrets.PASSWORD }}
+        run: |
+          for name in DEPLOY_HOST DEPLOY_USERNAME DEPLOY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing Netcup deployment secret. Configure HOST, USERNAME and PASSWORD."
+              exit 1
+            fi
+          done
+      - name: Upload private backend (preserve database and environment)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          password: ${{ secrets.PASSWORD }}
+          port: 22
+          source: dist/backend/*
+          target: wod_app_backend
+          strip_components: 2
+          overwrite: true
+      - name: Upload public admin assets
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          password: ${{ secrets.PASSWORD }}
+          port: 22
+          source: dist/admin/*
+          target: byond-workout.franziska-kalloch.de/httpdocs/static
+          strip_components: 2
+          overwrite: true
+      - name: Restart Passenger after uploads complete
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          password: ${{ secrets.PASSWORD }}
+          port: 22
+          source: dist/restart/restart.txt
+          target: wod_app_backend/tmp
+          strip_components: 2
+          overwrite: true
+      - name: Verify running backend revision
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: python scripts/check_release.py "$GITHUB_SHA"

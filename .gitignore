@@ -15,3 +15,14 @@ staticfiles/
 .pytest_cache/
 .DS_Store
 *.log
+# Netcup dependency bundle
+/vendor/
+
+# Deployment artifacts and private runtime data
+/vendor/
+/dist/
+/backups/
+/deployment.json
+/.deploy.lock
+/.deployed-revision*
+/tmp/

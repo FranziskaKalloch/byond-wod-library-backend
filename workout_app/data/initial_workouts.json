@@ -2,19 +2,17 @@
   {
     "name": "Row und Front Squat Max Load",
     "category": "Strength",
-    "format": "Intervalle",
+    "format": "Intervals",
     "duration": 10,
     "cap": null,
     "description": "For Max Load\nEvery 2:30 Minute x4\n13/18cal Row\n3x Front Squats",
     "movements": [
       "Row",
-      "Rudern",
-      "Front Squat",
-      "Frontkniebeuge"
+      "Front Squat"
     ],
     "equipment": [
-      "Ruderergometer",
-      "Langhantel"
+      "Rower",
+      "Barbell"
     ],
     "tags": [
       "For Max Load",
@@ -43,7 +41,7 @@
   },
   {
     "name": "Box Jump Over und DB Snatch AMRAP",
-    "category": "Mixed Modal",
+    "category": "Workout",
     "format": "AMRAP",
     "duration": 16,
     "cap": null,
@@ -56,8 +54,8 @@
     ],
     "equipment": [
       "Box",
-      "Kurzhantel",
-      "Springseil"
+      "Dumbbell",
+      "Jump Rope"
     ],
     "tags": [
       "Engine",
@@ -84,7 +82,7 @@
   },
   {
     "name": "Hang Power und Gymnastics For Time",
-    "category": "Mixed Modal",
+    "category": "Workout",
     "format": "For Time",
     "duration": null,
     "cap": null,
@@ -100,8 +98,8 @@
       "Bar Muscle-up"
     ],
     "equipment": [
-      "Langhantel",
-      "Rig / Klimmzugstange"
+      "Barbell",
+      "Rig / Pull-up Bar"
     ],
     "tags": [
       "Gymnastics",
@@ -138,20 +136,20 @@
   },
   {
     "name": "Wall Walk und Handstand Walk Triplet",
-    "category": "Mixed Modal",
-    "format": "For Time",
+    "category": "Workout",
+    "format": "Rounds For Time",
     "duration": null,
     "cap": 15,
     "description": "3 Rounds FOr TIme\n5x Wall Walks\n30x Walking Lunges\n15m Handstand WAlk\n30m Walking Lunges\nTC 15'",
     "movements": [
       "Wall Walk",
       "Walking Lunge",
-      "Ausfallschritt",
+      "Lunge",
       "Handstand Walk"
     ],
     "equipment": [
-      "Wand",
-      "Freie Strecke"
+      "Wall",
+      "Open Space"
     ],
     "tags": [
       "Gymnastics",
@@ -179,7 +177,8 @@
     "barbellTypes": [],
     "publishedOn": "",
     "load": "",
-    "scaling": ""
+    "scaling": "",
+    "rounds": 3
   },
   {
     "name": "Row Burpee Carry EMOM",
@@ -190,15 +189,14 @@
     "description": "EMOM x20\nMin 1: 30sec max distance row\nMin 2: 60sec Max burpee broad jumps\nmin 3: rest\nMin 4+5: Max distance Farmers Carry",
     "movements": [
       "Row",
-      "Rudern",
       "Burpee Broad Jump",
       "Farmers Carry",
       "Farmer Carry"
     ],
     "equipment": [
-      "Ruderergometer",
-      "Carry-Gewichte (Art offen)",
-      "Freie Strecke"
+      "Rower",
+      "Carry weights (unspecified)",
+      "Open Space"
     ],
     "tags": [
       "Engine",

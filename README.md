@@ -1,10 +1,18 @@
 # BYOND Workout Library Backend
 
-Django und Django REST Framework für die gemeinsame BYOND Workout Bibliothek. Angemeldete Nutzer lesen und filtern; nur aktive Superuser dürfen Workouts erstellen, bearbeiten und löschen. Kein Docker, kein Supabase, kein Redis erforderlich.
+Django REST API for one shared workout library. Signed-in users can browse; active superusers can create, edit and delete. Four domain models: User, Workout, Category and Movement.
 
-## Lokal starten
+## Classification
 
-Die beiden Projekte liegen nebeneinander:
+One visible **Workout Type**: Workout, Skill, Strength, Conditioning, Endurance, Muscle Endurance. The existing API key `category` and Category model store this value. The former independent entry type is removed; `entryType` remains an API compatibility value for older clients only.
+
+Collections: Workouts, Daily Metcon, Gymnastics, Barbell. Gymnastics and Barbell keep independent Training Types and Movement assignments. A movement focus requires a training type. Deadlift is a Barbell Movement.
+
+Formats: Sets and Reps, For Time, Rounds For Time, Chipper, EMOM, Ladder, AMRAP, Tabata. Rounds For Time requires an integer round count. Historical formats remain readable and editable. Equipment is normalized to English; Focus has presets and custom terms, with DB merged into Dumbbell. Weight is the prescribed load. Score is a preset scoring rule or custom text, not an athlete result.
+
+## Local setup
+
+Keep these projects side by side:
 
 ```text
 byond_wod_library/
@@ -12,16 +20,13 @@ byond_wod_library/
   wod_app_frontend/
 ```
 
-Im Backend-Ordner:
-
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp env.example .env
 ```
 
-Die bestehende `.env` bitte behalten. Nur bei einer neuen Installation aus der Vorlage kopieren. `SECRET_KEY` durch einen langen zufälligen Wert ersetzen; beispielsweise mit `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`. Für den lokalen Betrieb `DEBUG=true` verwenden.
+For a new installation copy `env.example` to `.env`, set a unique SECRET_KEY and use DEBUG=true locally. Keep any existing `.env`.
 
 ```sh
 python manage.py migrate
@@ -30,34 +35,28 @@ python manage.py createsuperuser
 python manage.py runserver 127.0.0.1:8000
 ```
 
-`createsuperuser` fragt E-Mail und Passwort interaktiv ab. Es gibt keine mitgelieferten Zugangsdaten. Öffne anschließend http://127.0.0.1:8000/ und melde dich mit diesem Konto an. Im DEBUG-Modus liefert Django die freigegebenen öffentlichen Dateien des benachbarten Frontends aus. Alternativ dort „Workoutbibliothek starten.command“ öffnen. Andere Speicherorte lassen sich mit `FRONTEND_DIR` konfigurieren.
-
-Verwaltung: http://127.0.0.1:8000/admin/. Dort kannst du normale Benutzer mit E-Mail und Passwort anlegen; für reine Leser weder Mitarbeiter- noch Superuser-Rechte vergeben. Leser benötigen keine zusätzlichen Django-Berechtigungen.
-
-Die Migrationen legen zwölf Kategorien und zwanzig Bewegungsfokusse an. `seed_workouts` übernimmt die fünf ursprünglichen Workouts und überspringt vorhandene IDs, damit Änderungen erhalten bleiben. Die vorhandenen Browserdaten werden nicht automatisch auf den Server hochgeladen. Sicherungen können angemeldete Admins im Frontend importieren.
+Open http://127.0.0.1:8000/. The DEBUG-only frontend route serves public assets from the neighboring frontend folder; override FRONTEND_DIR for another location. Create reader accounts at `/admin/`, without staff or superuser flags. No public registration is exposed. `seed_workouts` adds the original five workouts only when their IDs are absent.
 
 ## API
 
-Pfade ohne abschließenden Slash. Der ausführliche Vertrag liegt lokal in `.BACKEND-API.md`; diese Datei und `.env` sind gitignoriert.
+Paths have no trailing slash. Authentication uses Django session cookies. GET `/api/session` provides the CSRF token for header `X-CSRF-Token`; login rotates it. All write operations, including anonymous login, require CSRF.
 
-| Methode | Pfad | Zugriff |
+| Method | Path | Access |
 | --- | --- | --- |
-| GET | `/api/session` | öffentlich |
-| POST | `/api/login` | öffentlich, CSRF erforderlich |
-| POST | `/api/logout` | angemeldet, CSRF erforderlich |
-| GET | `/api/workouts` | angemeldet, vollständige Library |
+| GET | `/api/session` | Public |
+| POST | `/api/login` | Public, CSRF |
+| POST | `/api/logout` | Signed in, CSRF |
+| GET | `/api/workouts` | Signed in, full library |
 | POST | `/api/workouts` | Superuser |
-| GET | `/api/workouts/{id}` | angemeldet |
+| GET | `/api/workouts/{id}` | Signed in |
 | PATCH / DELETE | `/api/workouts/{id}` | Superuser |
-| GET | `/api/categories` | angemeldet |
-| GET | `/api/movements` | angemeldet |
-| GET | `/api/options` | angemeldet |
+| GET | `/api/categories` | Signed in, six Workout Types |
+| GET | `/api/movements` | Signed in |
+| GET | `/api/options` | Signed in |
 
-Die API verwendet Session-Cookies und den Header `X-CSRF-Token`. `GET /api/session` liefert einen Token; nach Login den neuen Token aus der Antwort verwenden. POST, PATCH und DELETE benötigen ihn. Fehler sind JSON, Antworten werden nicht gecacht. Keine Registrierung und keine Offline-Schreibwarteschlange. Geräte laden alle 15 Sekunden und bei Rückkehr zur App den aktuellen Bestand. Während einer Bearbeitung pausiert der Abruf. Favoriten bleiben lokal pro Browser.
+Responses and errors are JSON with no-store caching. The local `.BACKEND-API.md` contains the complete contract and is excluded from Git. Status values remain Entwurf/Bereit internally and display as Draft/Ready. Both are visible to signed-in readers.
 
-Vier fachliche Models: `User`, `Workout`, `Category`, `Movement`. Fokusbeziehungen verwaltet Django als normale Many-to-many-Tabellen. Es gibt keine zusätzlichen Sync-, Änderungs- oder Klassifikationsmodels. Die Workout-Liste enthält für alle angemeldeten Nutzer denselben Bestand einschließlich des Status „Entwurf“; dieser Status ist keine Sichtbarkeitsfreigabe.
-
-## Prüfen
+## Tests
 
 ```sh
 python manage.py check
@@ -65,14 +64,16 @@ python manage.py makemigrations --check --dry-run
 python manage.py test
 ```
 
-Die Tests nutzen eine getrennte Testdatenbank. Sie prüfen Rollen, CSRF, Sessions, CRUD, Feldregeln, Daily-Grenzen, Disziplinzuordnungen, Kataloge und wiederholbaren Import.
+Tests use an isolated database and cover roles, CSRF, CRUD, classification, rounds, equipment, Focus, custom scoring, historical data migration, backup-before-migration and release locking.
 
-## Hosting und Daten
+## Netcup and GitHub Actions
 
-Das Backend ist lokal eingerichtet; es wurde noch nicht bei Netcup bereitgestellt. Vor der Bereitstellung müssen Python-/WSGI-Unterstützung und die verfügbare Python-Version im konkreten Webhosting-Tarif geprüft werden. `passenger_wsgi.py` ist der WSGI-Einstieg für eine passende Passenger-Umgebung, aber keine abgeschlossene Serverkonfiguration.
+Live app: https://byond-workout.franziska-kalloch.de/
 
-Für Produktion: eigene Domain in `ALLOWED_HOSTS`, `DEBUG=false`, HTTPS und die tatsächliche HTTPS-Origin in `CSRF_TRUSTED_ORIGINS`. Frontend und API unter derselben Origin ausliefern; die hier eingerichteten Django-Routen verwenden `/api/` an der Domainwurzel. Ein Deployment unter einem Unterpfad benötigt passende Server-/Prefix-Konfiguration. Der Webserver liefert nur Frontend-Dateien und die mit `python manage.py collectstatic` erzeugten Admin-Assets aus, niemals den Backend-Ordner oder die Datenbank.
+A push to `main` triggers `.github/workflows/deploy.yml`: tests → Linux/Python 3.13 vendor build → private backend upload → admin static assets → Passenger restart → live revision check. Pull requests run validation only. A workflow can also be started manually. GitHub Actions does not commit or push local edits for you.
 
-Bei `DEBUG=false` sind HTTPS-Weiterleitung und sichere Cookies aktiv. TLS-/Proxy-Einstellungen müssen zur Hosting-Konfiguration passen. Kein pauschales Vertrauen in Forwarded-Header. Der vorgeschaltete Webserver muss Login-Anfragen begrenzen; ein verteilter Rate-Limiter ist nicht Teil dieser kleinen lokalen Version.
+Required repository secrets: HOST, USERNAME, PASSWORD (Netcup SSH/SFTP details). Do not use your Django login password here. Runtime credentials stay in `.env.netcup` on the server. Passenger App Root is `/wod_app_backend`, startup `passenger_wsgi.py`, Python 3.13, production mode. The server-specific settings module is `core.netcup_settings`.
 
-SQLite ist für den ersten kleinen Betrieb vorgesehen. `db.sqlite3` enthält die persistenten Daten und muss auf dem Server beschreibbar, dauerhaft gespeichert und regelmäßig gesichert werden. `.env`, Datenbank, virtuelle Umgebung und die lokale API-Spezifikation gehören nicht ins Repository. Vor Updates mit laufender Nutzung eine Datenbanksicherung erstellen. Es wurden keine Zugangsdaten erzeugt und keine Änderungen zu GitHub gepusht.
+The release package uses a source allowlist and never includes `.env`, `.env.netcup`, db.sqlite3, private specifications, local virtual environments or Git files. The existing SQLite database stays on Netcup. Once a complete release is uploaded, Passenger applies required migrations once under a file lock. Before migrations it creates a private SQLite snapshot in `backups/before-<revision>.sqlite3`. Keep those backups outside the public directory and manage their retention as needed. Failed migrations do not mark a release complete. Startup failures are written to private `startup-error.log`.
+
+The session endpoint's X-BYOND-Revision header identifies the running release. Check the Actions result after a push. Code reaching GitHub is not proof of a successful deployment.

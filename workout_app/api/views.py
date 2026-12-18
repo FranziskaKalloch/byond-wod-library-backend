@@ -80,3 +80,17 @@ class WorkoutLogs(LogQueryset, generics.ListCreateAPIView):
 
 class WorkoutLogDetail(LogQueryset, generics.RetrieveUpdateDestroyAPIView):
     http_method_names = ['get','patch','delete','head','options']
+
+class Dashboard(APIView):
+    """Return only the signed-in athlete's summary and five latest training results."""
+    permission_classes = [IsAuthenticated]
+    def get(self, request):
+        logs = WorkoutLog.objects.filter(user=request.user)
+        return Response({
+            'summary': {
+                'totalLogs': logs.count(),
+                'favorites': Favorite.objects.filter(user=request.user).count(),
+                'availableWorkouts': Workout.objects.count(),
+            },
+            'recentLogs': WorkoutLogSerializer(logs[:5], many=True).data,
+        })

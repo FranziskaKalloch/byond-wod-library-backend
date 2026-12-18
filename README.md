@@ -89,3 +89,32 @@ Workout Timer provides Stopwatch, Countdown, EMOM and Tabata/custom intervals wi
 ### Self-registration
 
 `POST /api/register` creates an active athlete account, hashes the password and returns the signed-in session plus a rotated CSRF token (201). Use `GET /api/session` first and submit `X-CSRF-Token`. Django's password validators apply. Duplicate email checks are case-insensitive; role fields are rejected. Registration is limited to 10 attempts per minute per IP by the current Django cache (process-local by default). No email confirmation step is enabled. Existing account login and admin access are unchanged.
+
+
+### Password recovery
+
+The sign-in dialog offers Forgot Password. Three CSRF-protected POST endpoints request an email (`/api/password-reset`), validate a link (`/api/password-reset/validate`) and set a new password (`/api/password-reset/confirm`). Django reset tokens expire after one hour and become invalid after a successful reset or login. Password changes invalidate existing sessions. Recovery does not sign in automatically.
+
+Reset links use the fixed production origin and put uid/token in a URL fragment; the frontend removes the fragment immediately and keeps credentials only in memory. Do not copy real reset links into logs or issue reports. All active/unknown/inactive account requests receive the same accepted message. A basic per-IP throttle uses the configured Django cache (process-local by default). SMTP delivery failures are logged without addresses, links, passwords or SMTP details.
+
+Mail delivery must be configured privately on the server before this feature can send messages. Without complete SMTP settings, requests return an explicit 503 rather than claiming delivery. Use the existing Netcup mailbox's outgoing server and credentials in `/wod_app_backend/.env.netcup`:
+
+```dotenv
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=your-mailbox-outgoing-server
+EMAIL_PORT=465
+EMAIL_USE_SSL=true
+EMAIL_USE_TLS=false
+EMAIL_HOST_USER=your-sender-address
+EMAIL_HOST_PASSWORD=your-mailbox-password
+DEFAULT_FROM_EMAIL=BYOND <your-sender-address>
+```
+
+Restart Passenger after saving the private configuration. For STARTTLS on port 587 use `EMAIL_USE_SSL=false` and `EMAIL_USE_TLS=true`; never enable both. The fixed production reset URL is `https://byond-workout.franziska-kalloch.de`. The SMTP timeout is 15 seconds. Do not commit credentials or add them to frontend configuration. The mailbox password is distinct from the Django SECRET_KEY and the SSH deployment password.
+
+
+### Athlete dashboard
+
+Signed-in users start on Dashboard: a welcome message, their account email, counts of logged sessions and favorites, available workout count and the five latest logs. Actions open the workout, edit its result or navigate to favorites, the library, the full log and timer. New accounts get an empty-state invitation to log their first session. Dashboard refreshes with the connected library every 15 seconds and after personal result/bookmark changes. Logging out or changing accounts clears previous dashboard data; stale responses from another account are ignored.
+
+GET `/api/dashboard` requires authentication and returns `summary` (`totalLogs`, `favorites`, `availableWorkouts`) and `recentLogs` using the existing log serializer. Only the current user's logs and favorite count are queried. Workout totals reflect the shared library. Deleting a workout preserves its historical log snapshot.

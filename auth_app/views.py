@@ -1,4 +1,5 @@
 import json
+from django.conf import settings
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -12,7 +13,7 @@ from core.api import error
 
 def session_data(request):
     user = request.user
-    return {'user': {'id':user.pk,'email':user.email,'isAdmin':bool(user.is_active and user.is_superuser)} if user.is_authenticated else None, 'csrfToken':get_token(request)}
+    return {'user': {'id':user.pk,'email':user.email,'isAdmin':bool(user.is_active and user.is_superuser)} if user.is_authenticated else None, 'csrfToken':get_token(request), 'passwordResetAvailable':settings.PASSWORD_RESET_EMAIL_READY}
 
 def session_view(request):
     if request.method != 'GET':

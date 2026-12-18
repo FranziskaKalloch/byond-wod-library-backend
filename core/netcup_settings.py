@@ -7,6 +7,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / '.env.netcup')
 from .settings import *  # noqa: F403, E402
 
 DEBUG = False
+PASSWORD_RESET_BASE_URL = 'https://byond-workout.franziska-kalloch.de'
 ALLOWED_HOSTS = ['byond-workout.franziska-kalloch.de']
 CSRF_TRUSTED_ORIGINS = ['https://byond-workout.franziska-kalloch.de']
 CORS_ALLOWED_ORIGINS = []

@@ -3,7 +3,7 @@ from pathlib import Path
 from django.conf import settings
 from django.http import FileResponse, Http404
 
-ASSETS = {'index.html','app.js','style.css','config.js','api-client.js','server-ui.js','athlete-ui.js','timer.js','sw.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','icons/icon-512.png'}
+ASSETS = {'index.html','app.js','style.css','config.js','api-client.js','server-ui.js','recovery-ui.js','dashboard-ui.js','athlete-ui.js','timer.js','sw.js','manifest.webmanifest','icons/icon.svg','icons/icon-192.png','icons/icon-512.png'}
 
 def frontend(request, asset='index.html'):
     if not settings.DEBUG or asset not in ASSETS:

@@ -119,11 +119,27 @@ STATIC_URL = 'static/'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# Mail credentials stay in the private environment; production never prints reset links.
+_email_backend = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend' if DEBUG else 'django.core.mail.backends.dummy.EmailBackend')
+_email_host = os.getenv('EMAIL_HOST', '')
+_email_user = os.getenv('EMAIL_HOST_USER', '')
+_email_password = os.getenv('EMAIL_HOST_PASSWORD', '')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', '')
+_email_options = {}
+if _email_backend == 'django.core.mail.backends.smtp.EmailBackend':
+    _email_options = {
+        'host': _email_host,
+        'port': int(os.getenv('EMAIL_PORT', '465')),
+        'username': _email_user,
+        'password': _email_password,
+        'use_ssl': os.getenv('EMAIL_USE_SSL', 'true').lower() == 'true',
+        'use_tls': os.getenv('EMAIL_USE_TLS', 'false').lower() == 'true',
+        'timeout': 15,
+    }
+MAILERS = {'default': {'BACKEND': _email_backend, 'OPTIONS': _email_options}}
+PASSWORD_RESET_EMAIL_READY = bool(_email_backend == 'django.core.mail.backends.smtp.EmailBackend' and _email_host and _email_user and _email_password and DEFAULT_FROM_EMAIL)
+PASSWORD_RESET_TIMEOUT = 3600
+PASSWORD_RESET_BASE_URL = os.getenv('PASSWORD_RESET_BASE_URL', 'http://127.0.0.1:8000' if DEBUG else 'https://byond-workout.franziska-kalloch.de').rstrip('/')
 
 AUTH_USER_MODEL = 'auth_app.User'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

@@ -1,12 +1,13 @@
 from django.contrib import admin
 from django.urls import path, re_path
-from auth_app.views import session_view, login_view, logout_view
+from auth_app.views import session_view, login_view, logout_view, register_view
 from workout_app.api.views import WorkoutList, WorkoutDetail, Categories, Movements, Options, Favorites, FavoriteDetail, WorkoutLogs, WorkoutLogDetail
 from core.api import not_found
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/session', session_view),
+    path('api/register', register_view),
     path('api/login', login_view),
     path('api/logout', logout_view),
     path('api/workouts', WorkoutList.as_view()),

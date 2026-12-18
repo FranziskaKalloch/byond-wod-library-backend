@@ -81,6 +81,11 @@ The session endpoint's X-BYOND-Revision header identifies the running release. C
 
 ### Athlete tools
 
-Duration From–To describes expected finish time; Time Cap remains a hard stop. Favorites (including Daily Metcon) and results belong to the signed-in account. My Workout Log supports training date, result, Rx/Scaled, personal notes and editing/deleting results. Workout snapshots preserve the original prescription. Accounts are created through Django admin; public signup is not enabled.
+Duration From–To describes expected finish time; Time Cap remains a hard stop. Favorites (including Daily Metcon) and results belong to the signed-in account. My Workout Log supports training date, result, Rx/Scaled, personal notes and editing/deleting results. Workout snapshots preserve the original prescription. Athletes can self-register using Create Account with email, password and password confirmation. Successful registration signs in a normal athlete immediately. Only existing admins may write to the shared library.
 
 Workout Timer provides Stopwatch, Countdown, EMOM and Tabata/custom intervals with pause/resume/reset and optional sound. Keep the app visible and phone unlocked while training. Timers do not persist across a page reload. Library export includes workout prescriptions, not personal account history.
+
+
+### Self-registration
+
+`POST /api/register` creates an active athlete account, hashes the password and returns the signed-in session plus a rotated CSRF token (201). Use `GET /api/session` first and submit `X-CSRF-Token`. Django's password validators apply. Duplicate email checks are case-insensitive; role fields are rejected. Registration is limited to 10 attempts per minute per IP by the current Django cache (process-local by default). No email confirmation step is enabled. Existing account login and admin access are unchanged.

@@ -1,5 +1,6 @@
 import uuid
 from django.db import models
+from django.conf import settings
 from .constants import COLLECTIONS, ENTRY_TYPES, FORMATS, LEGACY_SUPPORTED_FORMATS
 
 def workout_id():
@@ -29,6 +30,7 @@ class Workout(models.Model):
     format = models.CharField(max_length=40, choices=[(x,x) for x in FORMATS + LEGACY_SUPPORTED_FORMATS])
     rounds = models.PositiveSmallIntegerField(null=True, blank=True)
     duration = models.FloatField(null=True, blank=True)
+    duration_max = models.FloatField(null=True, blank=True)
     cap = models.FloatField(null=True, blank=True)
     description = models.TextField(max_length=15000)
     movements = models.JSONField(default=list, blank=True)
@@ -51,3 +53,29 @@ class Workout(models.Model):
         ordering = ['-created_at','id']
     def __str__(self):
         return self.name
+
+
+class Favorite(models.Model):
+    """A private bookmark belonging to one athlete, synchronized across devices."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    workout = models.ForeignKey(Workout, on_delete=models.CASCADE)
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'workout'], name='one_favorite_per_user_workout')]
+
+
+class WorkoutLog(models.Model):
+    """An athlete's private result; snapshots preserve context after library edits or deletion."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    workout = models.ForeignKey(Workout, null=True, on_delete=models.SET_NULL)
+    workout_name = models.CharField(max_length=160)
+    prescription = models.TextField(max_length=15000)
+    score_type = models.CharField(max_length=500, blank=True)
+    performed_on = models.DateField()
+    result = models.CharField(max_length=500)
+    scaling = models.CharField(max_length=10, choices=[('rx', 'Rx'), ('scaled', 'Scaled')], default='rx')
+    notes = models.TextField(max_length=3000, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    class Meta:
+        ordering = ['-performed_on', '-created_at']

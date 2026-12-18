@@ -49,6 +49,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
     category = serializers.SlugRelatedField(slug_field='name', queryset=Category.objects.all())
     rounds = RoundsField(min_value=1, max_value=1000, allow_null=True, required=False)
     duration = MinutesField(min_value=1, max_value=999, allow_null=True, required=False)
+    durationMax = MinutesField(source="duration_max", min_value=1, max_value=999, allow_null=True, required=False)
     cap = MinutesField(min_value=1, max_value=999, allow_null=True, required=False)
     movements = text_list()
     equipment = text_list()
@@ -63,7 +64,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Workout
-        fields = ['id','name','entryType','collection','category','format','rounds','duration','cap','description','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','load','scaling','score','source','notes','status','createdAt','updatedAt']
+        fields = ['id','name','entryType','collection','category','format','rounds','duration','durationMax','cap','description','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','load','scaling','score','source','notes','status','createdAt','updatedAt']
         read_only_fields = ['id']
 
     def to_internal_value(self, data):
@@ -93,6 +94,13 @@ class WorkoutSerializer(serializers.ModelSerializer):
             value = getattr(self.instance, key)
             return list(value.all()) if key.endswith('_topics') else value
         errors = {}
+        low, high, cap = current('duration'), current('duration_max'), current('cap')
+        if high is not None and low is None:
+            errors['duration'] = ['Enter Duration From as well.']
+        if low is not None and high is not None and high < low:
+            errors['durationMax'] = ['Duration To must be at least Duration From.']
+        if cap is not None and max(low or 0, high or 0) > cap:
+            errors['cap'] = ['Time Cap must be at least Duration To (or the fixed Duration).']
         rounds = current('rounds')
         if current('format') == 'Rounds For Time' and rounds is None:
             errors['rounds'] = ['Select the number of rounds.']
@@ -116,7 +124,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
             minutes = current('duration')
             if minutes is None:
                 minutes = current('cap')
-            if minutes is None or not 10 <= minutes <= 20:
+            if minutes is None or not 10 <= minutes <= 20 or (high is not None and not 10 <= high <= 20):
                 errors['duration'] = ['Daily workouts require 10–20 minutes of duration or time cap.']
             allowed = {norm(x) for x in DAILY_EQUIPMENT}
             if any(norm(x) not in allowed for x in current('equipment', [])):
@@ -136,3 +144,38 @@ class WorkoutSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         data['publishedOn'] = data['publishedOn'] or ''
         return data
+
+
+from workout_app.models import WorkoutLog
+
+class WorkoutLogSerializer(serializers.ModelSerializer):
+    workoutId = serializers.PrimaryKeyRelatedField(source='workout', queryset=Workout.objects.all(), required=True)
+    workoutName = serializers.CharField(source='workout_name', read_only=True)
+    scoreType = serializers.CharField(source='score_type', read_only=True)
+    prescription = serializers.CharField(read_only=True)
+    performedOn = serializers.DateField(source='performed_on')
+    result = StrictCharField(max_length=500)
+    notes = StrictCharField(max_length=3000, allow_blank=True, required=False)
+    createdAt = serializers.DateTimeField(source='created_at', read_only=True)
+    updatedAt = serializers.DateTimeField(source='updated_at', read_only=True)
+    class Meta:
+        model = WorkoutLog
+        fields = ['id','workoutId','workoutName','scoreType','prescription','performedOn','result','scaling','notes','createdAt','updatedAt']
+        read_only_fields = ['id']
+
+    def to_internal_value(self, data):
+        if not isinstance(data, dict):
+            raise serializers.ValidationError({'non_field_errors':['Expected a JSON object.']})
+        allowed = {key for key, field in self.fields.items() if not field.read_only}
+        invalid = set(data) - allowed
+        if invalid:
+            raise serializers.ValidationError({key:['Unknown or read-only field.'] for key in invalid})
+        if self.instance and 'workoutId' in data:
+            raise serializers.ValidationError({'workoutId':['The logged workout cannot be changed.']})
+        return super().to_internal_value(data)
+
+    def validate_performedOn(self, value):
+        from django.utils import timezone
+        if value > timezone.localdate():
+            raise serializers.ValidationError('The training date cannot be in the future.')
+        return value

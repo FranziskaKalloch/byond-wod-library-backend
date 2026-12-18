@@ -77,3 +77,10 @@ Required repository secrets: HOST, USERNAME, PASSWORD (Netcup SSH/SFTP details).
 The release package uses a source allowlist and never includes `.env`, `.env.netcup`, db.sqlite3, private specifications, local virtual environments or Git files. The existing SQLite database stays on Netcup. Once a complete release is uploaded, Passenger applies required migrations once under a file lock. Before migrations it creates a private SQLite snapshot in `backups/before-<revision>.sqlite3`. Keep those backups outside the public directory and manage their retention as needed. Failed migrations do not mark a release complete. Startup failures are written to private `startup-error.log`.
 
 The session endpoint's X-BYOND-Revision header identifies the running release. Check the Actions result after a push. Code reaching GitHub is not proof of a successful deployment.
+
+
+### Athlete tools
+
+Duration From–To describes expected finish time; Time Cap remains a hard stop. Favorites (including Daily Metcon) and results belong to the signed-in account. My Workout Log supports training date, result, Rx/Scaled, personal notes and editing/deleting results. Workout snapshots preserve the original prescription. Accounts are created through Django admin; public signup is not enabled.
+
+Workout Timer provides Stopwatch, Countdown, EMOM and Tabata/custom intervals with pause/resume/reset and optional sound. Keep the app visible and phone unlocked while training. Timers do not persist across a page reload. Library export includes workout prescriptions, not personal account history.

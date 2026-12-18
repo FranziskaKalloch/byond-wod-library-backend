@@ -42,3 +42,41 @@ class Movements(APIView):
 class Options(APIView):
     def get(self, request):
         return Response({'workoutTypes':CATEGORIES, 'entryTypes':[{'value':k,'label':v} for k,v in ENTRY_TYPES.items()], 'collections':[{'value':k,'label':v} for k,v in COLLECTIONS.items()], 'trainingTypes':TRAINING_TYPES, 'formats':FORMATS, 'scoreOptions':SCORE_OPTIONS, 'focusOptions':FOCUS_OPTIONS, 'equipmentGroups':EQUIPMENT_GROUPS})
+
+
+from django.shortcuts import get_object_or_404
+from rest_framework import serializers
+from workout_app.models import Favorite, WorkoutLog
+from .serializers import WorkoutLogSerializer
+
+class Favorites(APIView):
+    def get(self, request):
+        return Response({'favorites':list(Favorite.objects.filter(user=request.user).values_list('workout_id', flat=True))})
+
+class FavoriteDetail(APIView):
+    def put(self, request, pk):
+        workout = get_object_or_404(Workout, pk=pk)
+        if not isinstance(request.data, dict) or set(request.data) != {'favorite'} or type(request.data['favorite']) is not bool:
+            raise serializers.ValidationError({'favorite':['Send a boolean favorite value.']})
+        if request.data['favorite']:
+            Favorite.objects.get_or_create(user=request.user, workout=workout)
+        else:
+            Favorite.objects.filter(user=request.user, workout=workout).delete()
+        return Response({'workoutId':pk, 'favorite':request.data['favorite']})
+
+class LogQueryset:
+    serializer_class = WorkoutLogSerializer
+    permission_classes = [IsAuthenticated]
+    def get_queryset(self):
+        return WorkoutLog.objects.filter(user=self.request.user)
+
+class WorkoutLogs(LogQueryset, generics.ListCreateAPIView):
+    def list(self, request, *args, **kwargs):
+        return Response({'logs':self.get_serializer(self.get_queryset(), many=True).data})
+    def perform_create(self, serializer):
+        workout = serializer.validated_data['workout']
+        serializer.save(user=self.request.user, workout_name=workout.name,
+                        prescription=workout.description, score_type=workout.score)
+
+class WorkoutLogDetail(LogQueryset, generics.RetrieveUpdateDestroyAPIView):
+    http_method_names = ['get','patch','delete','head','options']

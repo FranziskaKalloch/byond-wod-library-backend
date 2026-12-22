@@ -29,6 +29,7 @@ class Workout(models.Model):
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='workouts')
     format = models.CharField(max_length=40, choices=[(x,x) for x in FORMATS + LEGACY_SUPPORTED_FORMATS])
     rounds = models.PositiveSmallIntegerField(null=True, blank=True)
+    format_config = models.JSONField(default=dict, blank=True)
     duration = models.FloatField(null=True, blank=True)
     duration_max = models.FloatField(null=True, blank=True)
     cap = models.FloatField(null=True, blank=True)
@@ -55,6 +56,20 @@ class Workout(models.Model):
         ordering = ['-created_at','id']
     def __str__(self):
         return self.name
+
+    def prescription_snapshot(self):
+        c = self.format_config
+        clock = lambda seconds: f'{seconds // 60}:{seconds % 60:02d}'
+        heading = ''
+        if self.format == 'AMRAP' and c:
+            heading = f"AMRAP {clock(c['workSeconds'])}"
+            if c['sets'] > 1:
+                heading += f" × {c['sets']} · Rest {clock(c['restSeconds'])} between sets"
+        elif self.format == 'EMOM' and c:
+            interval = c['intervalSeconds']
+            heading = 'EMOM' if interval == 60 else f'E{interval // 60}MOM' if interval % 60 == 0 else f'Every {clock(interval)}'
+            heading += f" · {clock(c['totalSeconds'])} total"
+        return heading + '\n' + self.description if heading else self.description
 
 
 class Favorite(models.Model):

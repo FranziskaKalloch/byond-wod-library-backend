@@ -288,7 +288,7 @@ class LibraryTests(TestCase):
         self.login()
         groups = self.client.get('/api/options').json()['equipmentGroups']
         names = [name for values in groups.values() for name in values]
-        required = ['Dumbbells','Kettlebells','Barbell','Box','Wall Ball','Rope','Resistance Bands','Ski Erg','Rower','Assault Runner','Echo Bike','Assault Bike','Sandbags','D-Balls','Sled','Low Bar','Rings','Dip Bars','Odd Objects']
+        required = ['Dumbbells','Kettlebells','Barbell','Box','Wall Ball','Rope','Resistance Bands','Ski Erg','Rower','Assault Runner','Air Bike (Echo / Assault Bike)','Sandbags','D-Balls','Sled','Low Bar','Rings','Dip Bars','Odd Objects']
         for name in required:
             self.assertIn(name,names)
         self.assertEqual(len(names),len(set(names)))
@@ -296,3 +296,34 @@ class LibraryTests(TestCase):
         response = self.create(equipment=['Carry weights (unspecified)','Odd Objects','Air Runner','Skie Erg','Dip Barren'])
         self.assertEqual(response.status_code,201,response.content)
         self.assertEqual(response.json()['equipment'],['Odd Objects','Assault Runner','Ski Erg','Dip Bars'])
+
+    def test_air_bike_aliases_are_one_equipment_and_movement(self):
+        self.login()
+        aliases = ['Fan Bike', 'Fan BIke', 'Air Bike', 'Echo Bike', 'Assault Bike', 'Air Bike (Echo / Assault Bike)']
+        response = self.create(collection='erg', gymTopics=[], gymTypes=[], equipment=aliases, movements=aliases, description='12cal Fan Bike')
+        self.assertEqual(response.status_code, 201, response.content)
+        for field in ('equipment', 'movements'):
+            self.assertEqual(response.json()[field], ['Air Bike (Echo / Assault Bike)'])
+        self.assertEqual(response.json()['description'], '12cal Air Bike (Echo / Assault Bike)')
+        names = self.client.get('/api/options').json()['equipmentGroups']['Cardio']
+        for old in aliases[:-1]:
+            self.assertNotIn(old, names)
+
+    def test_amrap_and_emom_timing_roundtrip_and_validation(self):
+        self.login()
+        amrap = {'workSeconds': 120, 'sets': 6, 'restSeconds': 60}
+        response = self.create(format='AMRAP', formatConfig=amrap)
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()['formatConfig'], amrap)
+        self.assertEqual(Workout.objects.get(pk=response.json()['id']).prescription_snapshot(), 'AMRAP 2:00 × 6 · Rest 1:00 between sets\n' + self.payload['description'])
+        path = '/api/workouts/' + response.json()['id']
+        self.assertEqual(self.write('patch', path, {'notes': 'Keep timing'}).json()['formatConfig'], amrap)
+        emom = {'intervalSeconds': 150, 'totalSeconds': 1200}
+        self.assertEqual(self.write('patch', path, {'format': 'EMOM', 'formatConfig': emom}).json()['formatConfig'], emom)
+        for config in [[], None, {'intervalSeconds': True, 'totalSeconds': 1200}, {'intervalSeconds': 150, 'totalSeconds': 1000}, {'intervalSeconds': 0, 'totalSeconds': 1200}, {'intervalSeconds': 60}, {**emom, 'extra': 1}]:
+            self.assertEqual(self.write('patch', path, {'formatConfig': config}).status_code, 400, config)
+        self.assertEqual(self.write('patch', path, {'format': 'For Time'}).json()['formatConfig'], {})
+        for config in [{**amrap, 'sets': 0}, {**amrap, 'sets': 1.5}, {**amrap, 'restSeconds': -1}, {**amrap, 'workSeconds': 0}, emom]:
+            self.assertEqual(self.create(format='AMRAP', formatConfig=config).status_code, 400, config)
+        # Unconfigured legacy records remain readable and editable without guessed timing.
+        self.assertEqual(self.create(format='AMRAP').json()['formatConfig'], {})

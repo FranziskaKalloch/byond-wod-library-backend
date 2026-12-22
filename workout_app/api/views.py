@@ -90,7 +90,7 @@ class WorkoutLogs(LogQueryset, generics.ListCreateAPIView):
     def perform_create(self, serializer):
         workout = serializer.validated_data['workout']
         serializer.save(user=self.request.user, workout_name=workout.name,
-                        prescription=workout.description, score_type=workout.score)
+                        prescription=workout.prescription_snapshot(), score_type=workout.score)
 
 class WorkoutLogDetail(LogQueryset, generics.RetrieveUpdateDestroyAPIView):
     http_method_names = ['get','patch','delete','head','options']

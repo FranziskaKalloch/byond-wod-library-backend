@@ -1,4 +1,5 @@
 import math
+import re
 import unicodedata
 from django.db import models
 from rest_framework import serializers
@@ -47,6 +48,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
     def get_entryType(self, instance):
         return {'Skill':'exercise','Strength':'exercise'}.get(instance.category.name,'workout')
     category = serializers.SlugRelatedField(slug_field='name', queryset=Category.objects.all())
+    formatConfig = serializers.JSONField(source='format_config', required=False)
     rounds = RoundsField(min_value=1, max_value=1000, allow_null=True, required=False)
     duration = MinutesField(min_value=1, max_value=999, allow_null=True, required=False)
     durationMax = MinutesField(source="duration_max", min_value=1, max_value=999, allow_null=True, required=False)
@@ -66,13 +68,19 @@ class WorkoutSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Workout
-        fields = ['id','name','entryType','collection','category','format','rounds','duration','durationMax','cap','description','workoutDescription','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','weeklyNumber','load','scaling','score','source','notes','status','createdAt','updatedAt']
+        fields = ['id','name','entryType','collection','category','format','rounds','formatConfig','duration','durationMax','cap','description','workoutDescription','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','weeklyNumber','load','scaling','score','source','notes','status','createdAt','updatedAt']
         read_only_fields = ['id']
 
     def to_internal_value(self, data):
         if not isinstance(data, dict):
             raise serializers.ValidationError({'non_field_errors':['Expected a JSON object.']})
         data = dict(data)
+        for key in ('name', 'description', 'workoutDescription', 'scaling', 'notes', 'load'):
+            if isinstance(data.get(key), str):
+                original = data[key]
+                updated = re.sub(r'\bFan Bike\b', 'Air Bike (Echo / Assault Bike)', original, flags=re.IGNORECASE)
+                limit = self.fields[key].max_length
+                data[key] = re.sub(r'\bFan Bike\b', 'Air Bike', original, flags=re.IGNORECASE) if limit and len(updated) > limit else updated
         old_type = data.pop('entryType', None)
         if isinstance(data.get('category'), str):
             original = data['category']
@@ -108,6 +116,19 @@ class WorkoutSerializer(serializers.ModelSerializer):
             errors['rounds'] = ['Select the number of rounds.']
         elif current('format') != 'Rounds For Time':
             attrs['rounds'] = None
+        config = current('format_config', {})
+        fmt = current('format')
+        if 'format' in attrs and self.instance and fmt != self.instance.format and 'format_config' not in attrs:
+            config = {}
+            attrs['format_config'] = {}
+        if not isinstance(config, dict):
+            errors['formatConfig'] = ['Expected an interval configuration object.']
+        elif config:
+            ranges = {'workSeconds': (1, 86400), 'sets': (1, 100), 'restSeconds': (0, 3600)} if fmt == 'AMRAP' else {'intervalSeconds': (1, 3600), 'totalSeconds': (1, 86400)} if fmt == 'EMOM' else {}
+            if set(config) != set(ranges) or any(type(config[key]) is not int or not low <= config[key] <= high for key, (low, high) in ranges.items()):
+                errors['formatConfig'] = ['Supply valid whole-second times and set count for this format.']
+            elif fmt == 'EMOM' and config['totalSeconds'] % config['intervalSeconds']:
+                errors['formatConfig'] = ['EMOM total duration must contain a whole number of intervals.']
         collection = current('collection')
         for domain, short in [('gym','gym'),('barbell','barbell')]:
             types = current(f'{domain}_types', [])

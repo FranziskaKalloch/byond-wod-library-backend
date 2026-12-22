@@ -48,7 +48,7 @@ class EquipmentMigrationTests(TransactionTestCase):
             apps = executor.loader.project_state(previous).apps
             Category = apps.get_model('workout_app','Category')
             Workout = apps.get_model('workout_app','Workout')
-            workout = Workout.objects.create(id='equipment-migration',name='Keep my workout',category=Category.objects.get(name='Workout'),collection='main',format='EMOM',description='Original prescription',notes='Keep my notes',equipment=['Carry weights (unspecified)','Odd Objects','Air Runner','Skie Erg','Dip Barren','Rope','Rope'])
+            workout = Workout.objects.create(id='equipment-migration',name='Keep my workout',category=Category.objects.get_or_create(name='Workout')[0],collection='main',format='EMOM',description='Original prescription',notes='Keep my notes',equipment=['Carry weights (unspecified)','Odd Objects','Air Runner','Skie Erg','Dip Barren','Rope','Rope'])
             timestamp = workout.updated_at
             executor = MigrationExecutor(connection)
             executor.migrate(current)
@@ -77,8 +77,8 @@ class WeeklyMigrationTests(TransactionTestCase):
             Category = apps.get_model('workout_app', 'Category')
             for name in ['Workout', 'Skill', 'Strength', 'Conditioning', 'Endurance', 'Muscle Endurance']:
                 Category.objects.get_or_create(name=name)
-            first = Workout.objects.create(id='weekly-before', name='Keep my weekly', collection='daily', category=Category.objects.get(name='Workout'), format='AMRAP', description='Original workout', workout_description='Original cues', status='Bereit')
-            second = Workout.objects.create(id='weekly-future', name='Future challenge', collection='daily', category=Category.objects.get(name='Workout'), format='For Time', description='Keep this too', published_on=date(2030, 1, 1), status='Bereit')
+            first = Workout.objects.create(id='weekly-before', name='Keep my weekly', collection='daily', category=Category.objects.get_or_create(name='Workout')[0], format='AMRAP', description='Original workout', workout_description='Original cues', status='Bereit')
+            second = Workout.objects.create(id='weekly-future', name='Future challenge', collection='daily', category=Category.objects.get_or_create(name='Workout')[0], format='For Time', description='Keep this too', published_on=date(2030, 1, 1), status='Bereit')
             timestamp = first.updated_at
             executor = MigrationExecutor(connection)
             executor.migrate(current)
@@ -97,3 +97,28 @@ class WeeklyMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class AirBikeMigrationTests(TransactionTestCase):
+    def test_air_bike_names_preserve_timestamps_and_other_text(self):
+        executor = MigrationExecutor(connection)
+        previous = [('workout_app', '0007_workout_weekly_number_alter_workout_collection_and_more')]
+        latest = executor.loader.graph.leaf_nodes()
+        try:
+            executor.migrate(previous)
+            apps = executor.loader.project_state(previous).apps
+            Workout = apps.get_model('workout_app', 'Workout')
+            Category = apps.get_model('workout_app', 'Category')
+            workout = Workout.objects.create(id='air-bike-migration', name='Fan Bike intervals', category=Category.objects.get_or_create(name='Workout')[0], collection='main', format='For Time', description='21cal Fan Bike', notes='Keep this cue', equipment=['Echo Bike', 'Assault Bike', 'Fan Bike', 'Rower'], movements=['Fan BIke', 'Air Bike'])
+            timestamp = workout.updated_at
+            executor = MigrationExecutor(connection)
+            executor.migrate(latest)
+            current = executor.loader.project_state(latest).apps.get_model('workout_app', 'Workout').objects.get(pk=workout.pk)
+            self.assertEqual(current.equipment, ['Air Bike (Echo / Assault Bike)', 'Rower'])
+            self.assertEqual(current.movements, ['Air Bike (Echo / Assault Bike)'])
+            self.assertEqual(current.description, '21cal Air Bike (Echo / Assault Bike)')
+            self.assertEqual(current.name, 'Air Bike (Echo / Assault Bike) intervals')
+            self.assertEqual(current.notes, 'Keep this cue')
+            self.assertEqual(current.updated_at, timestamp)
+        finally:
+            MigrationExecutor(connection).migrate(latest)

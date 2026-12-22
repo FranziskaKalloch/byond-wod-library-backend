@@ -62,7 +62,8 @@ class Workout(models.Model):
         clock = lambda seconds: f'{seconds // 60}:{seconds % 60:02d}'
         heading = ''
         if self.format == 'AMRAP' and c:
-            heading = f"AMRAP {clock(c['workSeconds'])}"
+            work = clock(c['workSeconds']) if c['workSeconds'] % 60 else str(c['workSeconds'] // 60)
+            heading = f"AMRAP {work}'"
             if c['sets'] > 1:
                 heading += f" × {c['sets']} · Rest {clock(c['restSeconds'])} between sets"
         elif self.format == 'EMOM' and c:

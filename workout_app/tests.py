@@ -315,7 +315,7 @@ class LibraryTests(TestCase):
         response = self.create(format='AMRAP', formatConfig=amrap)
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json()['formatConfig'], amrap)
-        self.assertEqual(Workout.objects.get(pk=response.json()['id']).prescription_snapshot(), 'AMRAP 2:00 × 6 · Rest 1:00 between sets\n' + self.payload['description'])
+        self.assertEqual(Workout.objects.get(pk=response.json()['id']).prescription_snapshot(), "AMRAP 2' × 6 · Rest 1:00 between sets\n" + self.payload['description'])
         path = '/api/workouts/' + response.json()['id']
         self.assertEqual(self.write('patch', path, {'notes': 'Keep timing'}).json()['formatConfig'], amrap)
         emom = {'intervalSeconds': 150, 'totalSeconds': 1200}
@@ -327,3 +327,8 @@ class LibraryTests(TestCase):
             self.assertEqual(self.create(format='AMRAP', formatConfig=config).status_code, 400, config)
         # Unconfigured legacy records remain readable and editable without guessed timing.
         self.assertEqual(self.create(format='AMRAP').json()['formatConfig'], {})
+
+    def test_amrap_snapshot_time_notation(self):
+        for seconds, label in [(1320, "AMRAP 22'"), (150, "AMRAP 2:30'")]:
+            workout = Workout(format='AMRAP', format_config={'workSeconds': seconds, 'sets': 1, 'restSeconds': 0}, description='Keep this workout')
+            self.assertEqual(workout.prescription_snapshot(), label + '\nKeep this workout')

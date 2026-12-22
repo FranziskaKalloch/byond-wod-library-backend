@@ -33,6 +33,7 @@ class Workout(models.Model):
     duration_max = models.FloatField(null=True, blank=True)
     cap = models.FloatField(null=True, blank=True)
     description = models.TextField(max_length=15000)
+    workout_description = models.TextField(max_length=5000, blank=True, default='')
     movements = models.JSONField(default=list, blank=True)
     equipment = models.JSONField(default=list, blank=True)
     tags = models.JSONField(default=list, blank=True)

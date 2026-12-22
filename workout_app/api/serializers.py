@@ -51,6 +51,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
     duration = MinutesField(min_value=1, max_value=999, allow_null=True, required=False)
     durationMax = MinutesField(source="duration_max", min_value=1, max_value=999, allow_null=True, required=False)
     cap = MinutesField(min_value=1, max_value=999, allow_null=True, required=False)
+    workoutDescription = StrictCharField(source='workout_description', max_length=5000, allow_blank=True, required=False)
     movements = text_list()
     equipment = text_list()
     tags = text_list()
@@ -64,7 +65,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Workout
-        fields = ['id','name','entryType','collection','category','format','rounds','duration','durationMax','cap','description','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','load','scaling','score','source','notes','status','createdAt','updatedAt']
+        fields = ['id','name','entryType','collection','category','format','rounds','duration','durationMax','cap','description','workoutDescription','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','load','scaling','score','source','notes','status','createdAt','updatedAt']
         read_only_fields = ['id']
 
     def to_internal_value(self, data):
@@ -173,6 +174,12 @@ class WorkoutLogSerializer(serializers.ModelSerializer):
         if self.instance and 'workoutId' in data:
             raise serializers.ValidationError({'workoutId':['The logged workout cannot be changed.']})
         return super().to_internal_value(data)
+
+    def validate_workoutId(self, value):
+        user = self.context['request'].user
+        if value.status != 'Bereit' and not (user.is_active and user.is_superuser):
+            raise serializers.ValidationError('This workout is not available.')
+        return value
 
     def validate_performedOn(self, value):
         from django.utils import timezone

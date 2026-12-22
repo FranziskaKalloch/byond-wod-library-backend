@@ -132,3 +132,9 @@ GET `/api/dashboard` requires authentication and returns `summary` (`totalLogs`,
 ### Project reference
 
 Start new chats from the parent `byond_wod_library` folder and read `../PROJECT_REFERENCE.md`. This is a workout library. BYOND Training is a separate project. Email delivery for password recovery is intentionally deferred until later; no BYOND sender mailbox is configured yet.
+
+## Workout descriptions and draft visibility
+
+Migration `0006_workout_workout_description` adds an optional `workout_description` text field with an empty default. The API exposes it as `workoutDescription` (up to 5,000 characters); `description` remains the required workout prescription. Older clients may omit the new field without clearing it on PATCH. Existing workouts keep their content.
+
+Only active superusers can read Draft workouts. Other members receive Ready workouts only; direct Draft requests return 404, favorites and dashboard counts use the same visibility rule, and logging a Draft is rejected. Existing private log snapshots remain readable by their owner. Deploy this backend before the corresponding frontend.

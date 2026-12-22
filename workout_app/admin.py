@@ -14,7 +14,7 @@ class MovementAdmin(admin.ModelAdmin):
 class WorkoutAdmin(admin.ModelAdmin):
     list_display = ['name','collection','category','status','updated_at']
     list_filter = ['collection','category','status']
-    search_fields = ['name','description']
+    search_fields = ['name','description','workout_description']
     readonly_fields = ['created_at','updated_at']
     def has_add_permission(self, request):
         return request.user.is_superuser

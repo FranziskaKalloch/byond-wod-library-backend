@@ -10,7 +10,7 @@ class DashboardTests(TestCase):
         User=get_user_model()
         self.athlete=User.objects.create_user('athlete@example.org','Forest-857!')
         self.other=User.objects.create_superuser('other@example.org','Forest-857!')
-        self.workouts=[Workout.objects.create(name=name,category=Category.objects.get(name='Workout'),collection='main',format='For Time',description='Workout prescription') for name in ['A','B']]
+        self.workouts=[Workout.objects.create(name=name,category=Category.objects.get(name='Workout'),collection='main',format='For Time',status='Bereit',description='Workout prescription') for name in ['A','B']]
         for number in range(1,7):
             WorkoutLog.objects.create(user=self.athlete,workout=self.workouts[number%2],workout_name='Session '+str(number),prescription='Snapshot',performed_on=date(2026,12,number),result=str(number)+' rounds',scaling='rx')
         WorkoutLog.objects.create(user=self.other,workout=self.workouts[0],workout_name='Private other log',prescription='Private',performed_on=date(2026,12,18),result='Other result')

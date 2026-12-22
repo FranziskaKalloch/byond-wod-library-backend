@@ -14,7 +14,7 @@ class LibraryTests(TestCase):
         cls.admin = get_user_model().objects.create_superuser('admin@example.org','test-password')
         cls.reader = get_user_model().objects.create_user('reader@example.org','test-password')
         cls.staff = get_user_model().objects.create_user('staff@example.org','test-password',is_staff=True)
-        cls.payload = {'name':'T2B Skill','entryType':'exercise','collection':'gymnastics','category':'Gymnastic Bias','format':'Sonstiges','description':'Controlled practice','gymTypes':['Skill'],'gymTopics':['Toes-to-Bar']}
+        cls.payload = {'status':'Bereit','name':'T2B Skill','entryType':'exercise','collection':'gymnastics','category':'Gymnastic Bias','format':'Sonstiges','description':'Controlled practice','gymTypes':['Skill'],'gymTopics':['Toes-to-Bar']}
 
     def setUp(self):
         self.client = Client(enforce_csrf_checks=True)
@@ -95,6 +95,63 @@ class LibraryTests(TestCase):
         self.assertEqual(deleted.content,b'')
         self.assertEqual(self.client.get(path).status_code,404)
 
+    def test_workout_description_is_optional_and_persists_independently(self):
+        self.login()
+        original = self.create().json()
+        self.assertEqual(original['workoutDescription'], '')
+        cues = 'Unilateral upper-body pushing & core stability.\nKeep your midline tight to prevent rotation.'
+        for collection in ['main', 'daily', 'gymnastics', 'barbell']:
+            with self.subTest(collection=collection):
+                created = self.create(collection=collection, category='Muscle Endurance',
+                                      workoutDescription=cues, duration=15,
+                                      gymTopics=[], gymTypes=['Conditioning'] if collection == 'gymnastics' else [],
+                                      barbellTopics=[], barbellTypes=['Conditioning'] if collection == 'barbell' else [])
+                self.assertEqual(created.status_code, 201, created.content)
+                data = created.json()
+                path = '/api/workouts/' + data['id']
+                self.assertEqual(data['description'], 'Controlled practice')
+                self.assertEqual(data['workoutDescription'], cues)
+                self.assertEqual(self.client.get(path).json()['workoutDescription'], cues)
+                # Older clients omit the optional field when changing a workout.
+                response = self.write('patch', path, {'name': 'Updated workout'})
+                self.assertEqual(response.json()['workoutDescription'], cues)
+                self.assertEqual(self.write('patch', path, {'workoutDescription': ''}).json()['workoutDescription'], '')
+        path = '/api/workouts/' + original['id']
+        for value in [None, 42, [], 'x' * 5001]:
+            response = self.write('patch', path, {'workoutDescription': value})
+            self.assertEqual(response.status_code, 400, response.content)
+            self.assertIn('workoutDescription', response.json()['error']['fields'])
+        self.login('reader@example.org')
+        self.assertEqual(self.client.get(path).json()['workoutDescription'], '')
+        self.assertEqual(self.write('patch', path, {'workoutDescription': cues}).status_code, 403)
+
+    def test_drafts_are_private_to_admins(self):
+        from django.utils import timezone
+        from workout_app.models import Favorite
+        self.login()
+        ready = self.create().json()
+        draft = self.create(name='Private draft', status='Entwurf').json()
+        draft_path = '/api/workouts/' + draft['id']
+        self.assertEqual(len(self.client.get('/api/workouts').json()['workouts']), 2)
+        self.assertEqual(self.client.get(draft_path).status_code, 200)
+        Favorite.objects.create(user=self.reader, workout_id=draft['id'])
+        for email in ['reader@example.org', 'staff@example.org']:
+            self.login(email)
+            self.assertEqual([w['id'] for w in self.client.get('/api/workouts').json()['workouts']], [ready['id']])
+            self.assertEqual(self.client.get(draft_path).status_code, 404)
+            self.assertNotIn(draft['id'], self.client.get('/api/favorites').json()['favorites'])
+            self.assertEqual(self.write('put', '/api/favorites/' + draft['id'], {'favorite': True}).status_code, 404)
+            response = self.write('post', '/api/logs', {'workoutId': draft['id'], 'performedOn': str(timezone.localdate()), 'result': '10:00'})
+            self.assertEqual(response.status_code, 400)
+            summary = self.client.get('/api/dashboard').json()['summary']
+            self.assertEqual(summary['availableWorkouts'], 1)
+            self.assertEqual(summary['favorites'], 0)
+        self.login()
+        self.write('patch', draft_path, {'status': 'Bereit'})
+        self.login('reader@example.org')
+        self.assertEqual(self.client.get(draft_path).status_code, 200)
+        self.assertIn(draft['id'], self.client.get('/api/favorites').json()['favorites'])
+
     def test_catalogs_match_frontend(self):
         self.login('reader@example.org')
         self.assertEqual(len(self.client.get('/api/categories').json()['categories']),6)
@@ -102,6 +159,10 @@ class LibraryTests(TestCase):
         self.assertEqual(len(movements),20)
         self.assertTrue(any(x['name']=='Rings' for x in movements))
         self.assertEqual(self.client.get('/api/options').json()['trainingTypes'],['Skill','Strength','Conditioning','Mixed'])
+        focus = self.client.get('/api/options').json()['focusOptions']
+        self.assertEqual(len(focus), len(set(focus)))
+        for term in ['Muscle Endurance', 'Functional Bodybuilding', 'Barbell Cycling', 'Mixed Modal Muscle Endurance']:
+            self.assertIn(term, focus)
 
     def test_cross_domain_and_partial_validation(self):
         self.login()

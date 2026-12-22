@@ -7,6 +7,10 @@ from workout_app.models import Workout, Category, Movement
 from workout_app.constants import ENTRY_TYPES, COLLECTIONS, CATEGORIES, TRAINING_TYPES, FORMATS, SCORE_OPTIONS, FOCUS_OPTIONS, EQUIPMENT_GROUPS
 from .serializers import WorkoutSerializer
 
+def visible_workouts(user):
+    workouts = Workout.objects.all()
+    return workouts if user.is_active and user.is_superuser else workouts.filter(status='Bereit')
+
 class AdminWritesOnly(BasePermission):
     message = 'Only an admin can add, edit or delete workouts.'
     def has_permission(self, request, view):
@@ -16,6 +20,8 @@ class WorkoutQueryset:
     serializer_class = WorkoutSerializer
     permission_classes = [IsAuthenticated, AdminWritesOnly]
     queryset = Workout.objects.select_related('category').prefetch_related('gym_topics','barbell_topics')
+    def get_queryset(self):
+        return visible_workouts(self.request.user).select_related('category').prefetch_related('gym_topics', 'barbell_topics')
     @transaction.atomic
     def perform_create(self, serializer):
         serializer.save()
@@ -51,11 +57,11 @@ from .serializers import WorkoutLogSerializer
 
 class Favorites(APIView):
     def get(self, request):
-        return Response({'favorites':list(Favorite.objects.filter(user=request.user).values_list('workout_id', flat=True))})
+        return Response({'favorites':list(Favorite.objects.filter(user=request.user, workout__in=visible_workouts(request.user)).values_list('workout_id', flat=True))})
 
 class FavoriteDetail(APIView):
     def put(self, request, pk):
-        workout = get_object_or_404(Workout, pk=pk)
+        workout = get_object_or_404(visible_workouts(request.user), pk=pk)
         if not isinstance(request.data, dict) or set(request.data) != {'favorite'} or type(request.data['favorite']) is not bool:
             raise serializers.ValidationError({'favorite':['Send a boolean favorite value.']})
         if request.data['favorite']:
@@ -89,8 +95,8 @@ class Dashboard(APIView):
         return Response({
             'summary': {
                 'totalLogs': logs.count(),
-                'favorites': Favorite.objects.filter(user=request.user).count(),
-                'availableWorkouts': Workout.objects.count(),
+                'favorites': Favorite.objects.filter(user=request.user, workout__in=visible_workouts(request.user)).count(),
+                'availableWorkouts': visible_workouts(request.user).count(),
             },
             'recentLogs': WorkoutLogSerializer(logs[:5], many=True).data,
         })

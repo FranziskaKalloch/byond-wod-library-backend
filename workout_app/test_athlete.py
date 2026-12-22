@@ -25,8 +25,8 @@ class AthleteTests(TestCase):
         self.assertEqual(self.write('patch','/api/workouts/'+item['id'],{'durationMax':None,'duration':16}).status_code,200)
         base=dict(collection='daily',gymTypes=[],gymTopics=[],equipment=['Rower'],duration=10,durationMax=20)
         self.assertEqual(self.create(**base).status_code,201)
-        self.assertEqual(self.create(**dict(base,durationMax=21)).status_code,400)
-        self.assertEqual(self.create(**dict(base,duration=9)).status_code,400)
+        self.assertEqual(self.create(**dict(base,durationMax=21)).status_code,201)
+        self.assertEqual(self.create(**dict(base,duration=9)).status_code,201)
 
     def test_favorites_are_private_and_idempotent(self):
         self.login();item=self.create().json();path='/api/favorites/'+item['id']

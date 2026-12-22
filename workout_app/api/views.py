@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Max
 from rest_framework import generics
 from rest_framework.permissions import BasePermission, IsAuthenticated, SAFE_METHODS
 from rest_framework.response import Response
@@ -7,9 +8,7 @@ from workout_app.models import Workout, Category, Movement
 from workout_app.constants import ENTRY_TYPES, COLLECTIONS, CATEGORIES, TRAINING_TYPES, FORMATS, SCORE_OPTIONS, FOCUS_OPTIONS, EQUIPMENT_GROUPS
 from .serializers import WorkoutSerializer
 
-def visible_workouts(user):
-    workouts = Workout.objects.all()
-    return workouts if user.is_active and user.is_superuser else workouts.filter(status='Bereit')
+from workout_app.visibility import visible_workouts
 
 class AdminWritesOnly(BasePermission):
     message = 'Only an admin can add, edit or delete workouts.'
@@ -22,12 +21,21 @@ class WorkoutQueryset:
     queryset = Workout.objects.select_related('category').prefetch_related('gym_topics','barbell_topics')
     def get_queryset(self):
         return visible_workouts(self.request.user).select_related('category').prefetch_related('gym_topics', 'barbell_topics')
+    def save_workout(self, serializer):
+        instance = serializer.instance
+        collection = serializer.validated_data.get('collection', instance.collection if instance else None)
+        number = instance.weekly_number if instance else None
+        if collection == 'daily' and number is None:
+            number = (Workout.objects.aggregate(last=Max('weekly_number'))['last'] or 0) + 1
+        elif collection != 'daily':
+            number = None
+        serializer.save(weekly_number=number)
     @transaction.atomic
     def perform_create(self, serializer):
-        serializer.save()
+        self.save_workout(serializer)
     @transaction.atomic
     def perform_update(self, serializer):
-        serializer.save()
+        self.save_workout(serializer)
 
 class WorkoutList(WorkoutQueryset, generics.ListCreateAPIView):
     def list(self, request, *args, **kwargs):

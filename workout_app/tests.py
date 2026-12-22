@@ -34,6 +34,9 @@ class LibraryTests(TestCase):
     def create(self, **changes):
         data = copy.deepcopy(self.payload)
         data.update(changes)
+        if data.get('collection') == 'daily' and 'publishedOn' not in changes:
+            from django.utils import timezone
+            data['publishedOn'] = str(timezone.localdate())
         return self.write('post','/api/workouts',data)
 
     def test_anonymous_access_denied_and_session_uncached(self):
@@ -154,9 +157,9 @@ class LibraryTests(TestCase):
 
     def test_catalogs_match_frontend(self):
         self.login('reader@example.org')
-        self.assertEqual(len(self.client.get('/api/categories').json()['categories']),6)
+        self.assertEqual(len(self.client.get('/api/categories').json()['categories']),10)
         movements = self.client.get('/api/movements').json()['movements']
-        self.assertEqual(len(movements),20)
+        self.assertEqual(len(movements),28)
         self.assertTrue(any(x['name']=='Rings' for x in movements))
         self.assertEqual(self.client.get('/api/options').json()['trainingTypes'],['Skill','Strength','Conditioning','Mixed'])
         focus = self.client.get('/api/options').json()['focusOptions']
@@ -182,14 +185,14 @@ class LibraryTests(TestCase):
                 self.assertEqual(self.create(**changes).status_code,400)
         self.assertEqual(self.create(duration=10.5).status_code,201)
 
-    def test_daily_rules_and_transition(self):
+    def test_weekly_flexible_programming_and_transition(self):
         self.login()
         base = dict(collection='daily',gymTypes=[],gymTopics=[],duration=15,equipment=['Rower','DB'],publishedOn='2026-12-15')
         response = self.create(**base)
         self.assertEqual(response.status_code,201,response.content)
         for changes in [{'equipment':['Langhantel']},{'duration':9},{'duration':21},{'gymTypes':['Skill']},{'barbellTopics':['Snatch'],'barbellTypes':['Conditioning']}]:
             data = dict(base,**changes)
-            self.assertEqual(self.create(**data).status_code,400,changes)
+            self.assertEqual(self.create(**data).status_code,201,changes)
         self.assertEqual(self.create(**dict(base,duration=None,cap=20)).status_code,201)
         original = self.create().json()
         path = '/api/workouts/'+original['id']
@@ -249,7 +252,7 @@ class LibraryTests(TestCase):
 
     def test_unified_workout_types_and_formats(self):
         self.login()
-        types = ['Workout','Skill','Strength','Conditioning','Endurance','Muscle Endurance']
+        types = ['Workout','Skill','Strength','Conditioning','Endurance','Muscle Endurance','Functional Bodybuilding','Mixed Modal','Strength under Fatigue','Strength Endurance']
         self.assertEqual([x['name'] for x in self.client.get('/api/categories').json()['categories']], types)
         for category in types:
             response = self.create(category=category)

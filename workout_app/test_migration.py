@@ -62,3 +62,38 @@ class EquipmentMigrationTests(TransactionTestCase):
         finally:
             executor = MigrationExecutor(connection)
             executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+class WeeklyMigrationTests(TransactionTestCase):
+    def test_existing_weekly_content_dates_and_timestamps_are_preserved(self):
+        previous = [('workout_app', '0006_workout_workout_description')]
+        current = [('workout_app', '0007_workout_weekly_number_alter_workout_collection_and_more')]
+        executor = MigrationExecutor(connection)
+        executor.migrate(previous)
+        try:
+            from datetime import date
+            apps = executor.loader.project_state(previous).apps
+            Workout = apps.get_model('workout_app', 'Workout')
+            Category = apps.get_model('workout_app', 'Category')
+            for name in ['Workout', 'Skill', 'Strength', 'Conditioning', 'Endurance', 'Muscle Endurance']:
+                Category.objects.get_or_create(name=name)
+            first = Workout.objects.create(id='weekly-before', name='Keep my weekly', collection='daily', category=Category.objects.get(name='Workout'), format='AMRAP', description='Original workout', workout_description='Original cues', status='Bereit')
+            second = Workout.objects.create(id='weekly-future', name='Future challenge', collection='daily', category=Category.objects.get(name='Workout'), format='For Time', description='Keep this too', published_on=date(2030, 1, 1), status='Bereit')
+            timestamp = first.updated_at
+            executor = MigrationExecutor(connection)
+            executor.migrate(current)
+            apps = executor.loader.project_state(current).apps
+            Workout = apps.get_model('workout_app', 'Workout')
+            first = Workout.objects.get(pk=first.pk)
+            self.assertEqual(first.weekly_number, 1)
+            self.assertIsNotNone(first.published_on)
+            self.assertEqual(first.description, 'Original workout')
+            self.assertEqual(first.workout_description, 'Original cues')
+            self.assertEqual(first.updated_at, timestamp)
+            second = Workout.objects.get(pk=second.pk)
+            self.assertEqual(second.weekly_number, 2)
+            self.assertEqual(second.published_on, date(2030, 1, 1))
+            self.assertEqual(apps.get_model('workout_app', 'Category').objects.count(), 10)
+        finally:
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())

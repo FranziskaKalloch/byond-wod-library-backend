@@ -6,7 +6,7 @@ Django REST API for one shared workout library. Signed-in users can browse; acti
 
 One visible **Workout Type**: Workout, Skill, Strength, Conditioning, Endurance, Muscle Endurance. The existing API key `category` and Category model store this value. The former independent entry type is removed; `entryType` remains an API compatibility value for older clients only.
 
-Collections: Workouts, Daily Metcon, Gymnastics, Barbell. Gymnastics and Barbell keep independent Training Types and Movement assignments. A movement focus requires a training type. Deadlift is a Barbell Movement.
+Collections: Workouts, Metcon of the Week, Gymnastic, Barbell, Erg Only, Bodyweight. Gymnastics and Barbell keep independent Training Types and Movement assignments. A movement focus requires a training type. Deadlift is a Barbell Movement.
 
 Formats: Sets and Reps, For Time, Rounds For Time, Chipper, EMOM, Ladder, AMRAP, Tabata. Rounds For Time requires an integer round count. Historical formats remain readable and editable. Equipment is normalized to English; Focus has presets and custom terms, with DB merged into Dumbbell. Weight is the prescribed load. Score is a preset scoring rule or custom text, not an athlete result.
 
@@ -59,7 +59,7 @@ Paths have no trailing slash. Authentication uses Django session cookies. GET `/
 | POST | `/api/password-reset` | Email recovery, currently deferred; CSRF |
 | POST | `/api/password-reset/validate` | Validate reset link, CSRF |
 | POST | `/api/password-reset/confirm` | Reset password, CSRF |
-| GET | `/api/categories` | Signed in, six Workout Types |
+| GET | `/api/categories` | Signed in, ten Workout Types |
 | GET | `/api/movements` | Signed in |
 | GET | `/api/options` | Signed in |
 
@@ -90,7 +90,7 @@ The session endpoint's X-BYOND-Revision header identifies the running release. C
 
 ### Athlete tools
 
-Duration From–To describes expected finish time; Time Cap remains a hard stop. Favorites (including Daily Metcon) and results belong to the signed-in account. My Workout Log supports training date, result, Rx/Scaled, personal notes and editing/deleting results. Workout snapshots preserve the original prescription. Athletes can self-register using Create Account with email, password and password confirmation. Successful registration signs in a normal athlete immediately. Only existing admins may write to the shared library.
+Duration From–To describes expected finish time; Time Cap remains a hard stop. Favorites (including Metcon of the Week) and results belong to the signed-in account. My Workout Log supports training date, result, Rx/Scaled, personal notes and editing/deleting results. Workout snapshots preserve the original prescription. Athletes can self-register using Create Account with email, password and password confirmation. Successful registration signs in a normal athlete immediately. Only existing admins may write to the shared library.
 
 Workout Timer provides Stopwatch, Countdown, EMOM and Tabata/custom intervals with pause/resume/reset and optional sound. Keep the app visible and phone unlocked while training. Timers do not persist across a page reload. Library export includes workout prescriptions, not personal account history.
 
@@ -138,3 +138,11 @@ Start new chats from the parent `byond_wod_library` folder and read `../PROJECT_
 Migration `0006_workout_workout_description` adds an optional `workout_description` text field with an empty default. The API exposes it as `workoutDescription` (up to 5,000 characters); `description` remains the required workout prescription. Older clients may omit the new field without clearing it on PATCH. Existing workouts keep their content.
 
 Only active superusers can read Draft workouts. Other members receive Ready workouts only; direct Draft requests return 404, favorites and dashboard counts use the same visibility rule, and logging a Draft is rejected. Existing private log snapshots remain readable by their owner. Deploy this backend before the corresponding frontend.
+
+## Catalog expansion and scheduled weekly release
+
+Migration 0007 adds four Workout Types (Functional Bodybuilding, Mixed Modal, Strength under Fatigue, Strength Endurance), eight Barbell movements, Erg Only/Bodyweight collection choices, Max Unbroken Reps and a unique nullable weekly number. The new Focus presets are Power, MetCon, Conditioning, Endurance and High Rep Workout. Current canonical categories take precedence over their legacy aliases.
+
+`daily` is retained as the API value for Metcon of the Week. Existing records keep their content and timestamps; migration assigns Weekly 1+ numbers in creation order and fills missing release dates from their original creation date. Existing dates are retained. The API assigns `weeklyNumber` automatically (read-only), preserving it during edits; 0 belongs to the static introduction. Ready weekly workouts require `publishedOn`. Normal members see them only on/after their date in Europe/Berlin. `workout_app.visibility.visible_workouts` enforces this for lists, direct reads, favorites, new logs and dashboard counts. Admins can preview planned entries. This requires no scheduler or email service. The old 10–20-minute/equipment limitation is removed for the new weekly format.
+
+Erg Only rejects non-cardio/support equipment and Gymnastics/Barbell assignments. Bodyweight rejects external loads, cardio machines and Barbell assignments. The admin still curates the meaning of free-text movement descriptions. Deploy and verify this backend before the corresponding frontend.

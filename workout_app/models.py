@@ -42,6 +42,7 @@ class Workout(models.Model):
     barbell_topics = models.ManyToManyField(Movement, blank=True, related_name='barbell_workouts', limit_choices_to={'discipline':'barbell'})
     barbell_types = models.JSONField(default=list, blank=True)
     published_on = models.DateField(null=True, blank=True)
+    weekly_number = models.PositiveIntegerField(null=True, blank=True, unique=True)
     load = models.CharField(max_length=500, blank=True)
     scaling = models.TextField(max_length=3000, blank=True)
     score = models.CharField(max_length=500, blank=True)

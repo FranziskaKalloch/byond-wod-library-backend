@@ -3,7 +3,7 @@ import unicodedata
 from django.db import models
 from rest_framework import serializers
 from workout_app.models import Workout, Category, Movement
-from workout_app.constants import TRAINING_TYPES, DAILY_EQUIPMENT, ENTRY_TYPES, LEGACY_FORMATS, EQUIPMENT_ALIASES, LEGACY_CATEGORIES, FOCUS_ALIASES
+from workout_app.constants import TRAINING_TYPES, ENTRY_TYPES, LEGACY_FORMATS, EQUIPMENT_ALIASES, LEGACY_CATEGORIES, FOCUS_ALIASES, CATEGORIES, EQUIPMENT_GROUPS
 
 class StrictCharField(serializers.CharField):
     def to_internal_value(self, value):
@@ -60,12 +60,13 @@ class WorkoutSerializer(serializers.ModelSerializer):
     gymTypes = type_list('gym_types')
     barbellTypes = type_list('barbell_types')
     publishedOn = OptionalDateField(source='published_on', required=False, allow_null=True)
+    weeklyNumber = serializers.IntegerField(source='weekly_number', read_only=True)
     createdAt = serializers.DateTimeField(source='created_at', read_only=True)
     updatedAt = serializers.DateTimeField(source='updated_at', read_only=True)
 
     class Meta:
         model = Workout
-        fields = ['id','name','entryType','collection','category','format','rounds','duration','durationMax','cap','description','workoutDescription','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','load','scaling','score','source','notes','status','createdAt','updatedAt']
+        fields = ['id','name','entryType','collection','category','format','rounds','duration','durationMax','cap','description','workoutDescription','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','weeklyNumber','load','scaling','score','source','notes','status','createdAt','updatedAt']
         read_only_fields = ['id']
 
     def to_internal_value(self, data):
@@ -75,8 +76,8 @@ class WorkoutSerializer(serializers.ModelSerializer):
         old_type = data.pop('entryType', None)
         if isinstance(data.get('category'), str):
             original = data['category']
-            data['category'] = LEGACY_CATEGORIES.get(original, original)
-            if old_type in ('exercise', 'skill', 'strength') and original in LEGACY_CATEGORIES:
+            data['category'] = original if original in CATEGORIES else LEGACY_CATEGORIES.get(original, original)
+            if old_type in ('exercise', 'skill', 'strength') and original in LEGACY_CATEGORIES and original not in CATEGORIES:
                 types = data.get('gymTypes', []) + data.get('barbellTypes', []) if isinstance(data.get('gymTypes', []), list) and isinstance(data.get('barbellTypes', []), list) else []
                 data['category'] = 'Strength' if old_type == 'strength' or 'Strength' in types else 'Skill'
         if isinstance(data.get('format'), str):
@@ -119,19 +120,21 @@ class WorkoutSerializer(serializers.ModelSerializer):
             if len(topics) != len(set(t.pk for t in topics)):
                 errors[f'{short}Topics'] = ['Duplicate values are not allowed.']
         if collection == 'daily':
-            for key, api in [('gym_types','gymTypes'),('gym_topics','gymTopics'),('barbell_types','barbellTypes'),('barbell_topics','barbellTopics')]:
-                if current(key, []):
-                    errors[api] = ['Daily workouts cannot have Gymnastics or Barbell assignments.']
-            minutes = current('duration')
-            if minutes is None:
-                minutes = current('cap')
-            if minutes is None or not 10 <= minutes <= 20 or (high is not None and not 10 <= high <= 20):
-                errors['duration'] = ['Daily workouts require 10–20 minutes of duration or time cap.']
-            allowed = {norm(x) for x in DAILY_EQUIPMENT}
-            if any(norm(x) not in allowed for x in current('equipment', [])):
-                errors['equipment'] = ['Daily workouts allow ergs, bodyweight, dumbbells and supported accessories.']
+            if current('status', 'Entwurf') == 'Bereit' and not current('published_on'):
+                errors['publishedOn'] = ['Choose the release date before marking a weekly workout Ready.']
         elif current('published_on'):
-            errors['publishedOn'] = ['A publication date is only available for Daily workouts.']
+            errors['publishedOn'] = ['A publication date is only available for Metcon of the Week.']
+        equipment = [EQUIPMENT_ALIASES.get(value, value) for value in current('equipment', [])]
+        if collection == 'erg':
+            allowed = set(EQUIPMENT_GROUPS['Cardio']) | {'Floor', 'Open Space', 'None', 'Mat'}
+            if any(value not in allowed for value in equipment):
+                errors['equipment'] = ['Erg Only contains monostructural work: run, row, ski or bike; no weights or gymnastics equipment.']
+            if current('gym_types', []) or current('gym_topics', []) or current('barbell_types', []) or current('barbell_topics', []):
+                errors['collection'] = ['Erg Only cannot have Gymnastics or Barbell assignments.']
+        if collection == 'bodyweight':
+            loaded = set(EQUIPMENT_GROUPS['Free Weights'] + EQUIPMENT_GROUPS['Odd Objects'] + EQUIPMENT_GROUPS['Cardio'] + ['Weight Vest', 'Wall Ball'])
+            if any(value in loaded for value in equipment) or current('barbell_types', []) or current('barbell_topics', []):
+                errors['equipment'] = ['Bodyweight uses bodyweight resistance, without external weights or Barbell assignments.']
         if errors:
             raise serializers.ValidationError(errors)
         for key in ('movements', 'equipment'):
@@ -177,7 +180,8 @@ class WorkoutLogSerializer(serializers.ModelSerializer):
 
     def validate_workoutId(self, value):
         user = self.context['request'].user
-        if value.status != 'Bereit' and not (user.is_active and user.is_superuser):
+        from workout_app.visibility import visible_workouts
+        if not visible_workouts(user).filter(pk=value.pk).exists():
             raise serializers.ValidationError('This workout is not available.')
         return value
 

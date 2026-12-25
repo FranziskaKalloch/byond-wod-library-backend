@@ -174,7 +174,8 @@ class WorkoutSerializer(serializers.ModelSerializer):
 from workout_app.models import WorkoutLog
 
 class WorkoutLogSerializer(serializers.ModelSerializer):
-    workoutId = serializers.PrimaryKeyRelatedField(source='workout', queryset=Workout.objects.all(), required=True)
+    workoutId = serializers.PrimaryKeyRelatedField(source='workout', queryset=Workout.objects.all(), required=False)
+    timerMode = serializers.ChoiceField(choices=['stopwatch','countdown','emom','amrap','intervals'], write_only=True, required=False)
     workoutName = serializers.CharField(source='workout_name', read_only=True)
     scoreType = serializers.CharField(source='score_type', read_only=True)
     prescription = serializers.CharField(read_only=True)
@@ -185,7 +186,7 @@ class WorkoutLogSerializer(serializers.ModelSerializer):
     updatedAt = serializers.DateTimeField(source='updated_at', read_only=True)
     class Meta:
         model = WorkoutLog
-        fields = ['id','workoutId','workoutName','scoreType','prescription','performedOn','result','scaling','notes','createdAt','updatedAt']
+        fields = ['id','workoutId','timerMode','workoutName','scoreType','prescription','performedOn','result','scaling','notes','createdAt','updatedAt']
         read_only_fields = ['id']
 
     def to_internal_value(self, data):
@@ -195,9 +196,14 @@ class WorkoutLogSerializer(serializers.ModelSerializer):
         invalid = set(data) - allowed
         if invalid:
             raise serializers.ValidationError({key:['Unknown or read-only field.'] for key in invalid})
-        if self.instance and 'workoutId' in data:
+        if self.instance and ('workoutId' in data or 'timerMode' in data):
             raise serializers.ValidationError({'workoutId':['The logged workout cannot be changed.']})
         return super().to_internal_value(data)
+
+    def validate(self, attrs):
+        if not self.instance and (('workout' in attrs) == ('timerMode' in attrs)):
+            raise serializers.ValidationError({'workoutId':['Choose a workout or a standalone timer mode.']})
+        return attrs
 
     def validate_workoutId(self, value):
         user = self.context['request'].user

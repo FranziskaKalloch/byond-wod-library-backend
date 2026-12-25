@@ -92,7 +92,7 @@ The session endpoint's X-BYOND-Revision header identifies the running release. C
 
 Duration From–To describes expected finish time; Time Cap remains a hard stop. Favorites (including Metcon of the Week) and results belong to the signed-in account. My Workout Log supports training date, result, Rx/Scaled, personal notes and editing/deleting results. Workout snapshots preserve the original prescription. Athletes can self-register using Create Account with email, password and password confirmation. Successful registration signs in a normal athlete immediately. Only existing admins may write to the shared library.
 
-Workout Timer provides Stopwatch, Countdown, EMOM and Tabata/custom intervals with pause/resume/reset and optional sound. Keep the app visible and phone unlocked while training. Timers do not persist across a page reload. Library export includes workout prescriptions, not personal account history.
+Workout Timer provides For Time (counting up, with an optional time cap), Countdown, EMOM, AMRAP with a round counter and optional sets/rest, and Tabata/custom intervals. Time inputs use minutes or min:sec, including 1:15. Pause/resume/reset and optional sound are available. Finish Workout saves the result to the personal log and shows an animated completion screen after a successful save. Standalone timer sessions use a validated timerMode instead of workoutId; the backend assigns their log names. Library workouts keep their existing snapshots. Keep the app visible and phone unlocked while training. Timers do not persist across a page reload. Library export includes workout prescriptions, not personal account history.
 
 
 ### Self-registration

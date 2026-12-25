@@ -88,9 +88,17 @@ class WorkoutLogs(LogQueryset, generics.ListCreateAPIView):
     def list(self, request, *args, **kwargs):
         return Response({'logs':self.get_serializer(self.get_queryset(), many=True).data})
     def perform_create(self, serializer):
-        workout = serializer.validated_data['workout']
-        serializer.save(user=self.request.user, workout_name=workout.name,
-                        prescription=workout.prescription_snapshot(), score_type=workout.score)
+        workout = serializer.validated_data.get('workout')
+        if workout:
+            serializer.save(user=self.request.user, workout_name=workout.name,
+                            prescription=workout.prescription_snapshot(), score_type=workout.score)
+        else:
+            mode = serializer.validated_data.pop('timerMode')
+            name = {'stopwatch':'For Time', 'countdown':'Countdown', 'emom':'EMOM',
+                    'amrap':'AMRAP', 'intervals':'Tabata / Custom Intervals'}[mode]
+            serializer.save(user=self.request.user, workout=None, workout_name=name + ' · Timer',
+                            prescription='Standalone ' + name + ' timer session.',
+                            score_type='Rounds + Reps' if mode == 'amrap' else 'Timer Time')
 
 class WorkoutLogDetail(LogQueryset, generics.RetrieveUpdateDestroyAPIView):
     http_method_names = ['get','patch','delete','head','options']

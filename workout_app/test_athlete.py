@@ -72,3 +72,25 @@ class AthleteTests(TestCase):
             response=self.write('post','/api/logs',dict(data,**changes));self.assertEqual(response.status_code,400,changes)
         self.assertEqual(self.client.post('/api/logs',data=json.dumps(data),content_type='application/json').status_code,403)
         self.assertEqual(self.client.put('/api/favorites/'+item['id'],data='{"favorite":true}',content_type='application/json').status_code,403)
+
+    def test_standalone_timer_logs_are_private_editable_and_validated(self):
+        self.login('reader@example.org')
+        base = {'performedOn': str(timezone.localdate()), 'result': '4 rounds + 5 reps', 'notes': 'Work 10:00', 'scaling': 'scaled'}
+        for mode, name in [('stopwatch','For Time'),('countdown','Countdown'),('emom','EMOM'),('amrap','AMRAP'),('intervals','Tabata / Custom Intervals')]:
+            response = self.write('post', '/api/logs', dict(base, timerMode=mode))
+            self.assertEqual(response.status_code, 201, response.content)
+            entry = response.json()
+            self.assertIsNone(entry['workoutId'])
+            self.assertEqual(entry['workoutName'], name + ' · Timer')
+            self.assertEqual(entry['notes'], 'Work 10:00')
+            path = '/api/logs/' + entry['id']
+            self.assertEqual(self.write('patch', path, {'result':'5 rounds'}).status_code, 200)
+            self.assertEqual(self.write('patch', path, {'timerMode':'countdown'}).status_code, 400)
+        self.assertEqual(self.client.get('/api/dashboard').json()['summary']['totalLogs'], 5)
+        for changes in [{}, {'timerMode':'invalid'}, {'timerMode':None}, {'workoutId':None}, {'timerMode':'amrap','prescription':'fake'}]:
+            self.assertEqual(self.write('post', '/api/logs', dict(base, **changes)).status_code, 400, changes)
+        self.login()
+        self.assertEqual(self.client.get('/api/logs').json()['logs'], [])
+        self.assertEqual(self.client.get(path).status_code, 404)
+        item = self.create().json()
+        self.assertEqual(self.write('post', '/api/logs', dict(base, workoutId=item['id'], timerMode='amrap')).status_code, 400)

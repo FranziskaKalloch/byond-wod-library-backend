@@ -4,7 +4,7 @@ Django REST API for one shared workout library. Signed-in users can browse; acti
 
 ## Classification
 
-One visible **Workout Type**: Workout, Skill, Strength, Conditioning, Metabolic Conditioning, Endurance, Muscle Endurance, Functional Bodybuilding, Mixed Modal, Strength under Fatigue, Strength Endurance. The existing API key `category` and Category model store this value. The former independent entry type is removed; `entryType` remains an API compatibility value for older clients only.
+One visible **Workout Type**: Skill, Strength, Power, Power Endurance, Muscular Endurance, Metabolic Conditioning, Endurance, Functional Bodybuilding. The existing API key `category` and Category model store this value. The former independent entry type is removed; `entryType` remains an API compatibility value for older clients only.
 
 Collections: Workouts, Metcon of the Week, Gymnastic, Barbell, Erg Only, Bodyweight. Gymnastics and Barbell keep independent Training Types and Movement assignments. Movement focus and Workout Type are independent. Discipline training types are optional for general workouts; the explicit Gymnastic/Barbell collections still require their matching training type. Deadlift is a Barbell Movement.
 
@@ -59,7 +59,7 @@ Paths have no trailing slash. Authentication uses Django session cookies. GET `/
 | POST | `/api/password-reset` | Email recovery, currently deferred; CSRF |
 | POST | `/api/password-reset/validate` | Validate reset link, CSRF |
 | POST | `/api/password-reset/confirm` | Reset password, CSRF |
-| GET | `/api/categories` | Signed in, eleven Workout Types |
+| GET | `/api/categories` | Signed in, eight Workout Types |
 | GET | `/api/movements` | Signed in |
 | GET | `/api/options` | Signed in |
 
@@ -161,3 +161,23 @@ Library cards show Completed · N×, the last result with Rx/Scaled and the best
 PRs and deltas compare only recognizable Rx results with identical saved prescription, score rule and unit. Time ranks lower; reps, weight, distance and rounds/reps rank higher. Rounds/reps compare as a pair; no reps-to-rounds conversion is inferred. Scaled, custom, time-cap and ambiguous free text remain visible without ranking. Different units are not implicitly converted. Personal Best refers to the latest comparable Rx version.
 
 Migration 0010 adds Metabolic Conditioning without reclassifying existing workouts or changing logs. Gymnastics/Barbell movement focus no longer forces a discipline training type on general workouts. Explicit discipline collections and Erg Only/Bodyweight boundaries retain their validation.
+
+
+## Eight workout categories (migration 0011)
+
+The only current primary categories are Skill, Strength, Power, Power Endurance, Muscular Endurance, Metabolic Conditioning, Endurance and Functional Bodybuilding. Classification follows the intended primary goal; movement choices, format and equipment do not force a category. Existing Gymnastics/Barbell discipline Training Types (Skill/Strength/Conditioning/Mixed) remain independent.
+
+| Former category | Current category | Preserved Focus |
+| --- | --- | --- |
+| Workout | Metabolic Conditioning | Existing Focus retained |
+| Conditioning | Metabolic Conditioning | Existing Focus retained |
+| Muscle Endurance | Muscular Endurance | Existing Focus retained |
+| Strength Endurance | Muscular Endurance | Existing Focus retained |
+| Mixed Modal | Metabolic Conditioning | Mixed Modal |
+| Strength under Fatigue | Strength | Strength under Fatigue |
+
+Workout was a general label with no specific goal; Metabolic Conditioning is the explicit migration default. Coaches can choose a more appropriate primary goal afterwards. Migration 0011 retains workout IDs, every non-category/non-Focus field, timestamps, movement relations, favorites and all private logs/snapshots. Focus aliases merge into the current names without dropping custom Focus. Only the six retired category records are removed after their workouts have been reassigned. The merge does not reconstruct former category choices when migrating backwards; keep the private pre-migration SQLite snapshot.
+
+Old category names remain accepted on API writes and version 1–4 JSON imports, mapped to the same current categories and preserved Focus. PATCH with an old category and omitted tags retains existing Focus. Canonical category choices take precedence over legacy entryType. Up to 101 Focus labels allow preserving one former category Focus on an existing 100-label record. Export/import round trips do not duplicate derived Focus.
+
+Power Endurance is maintaining or repeating high power output as fatigue builds; it is also available as a secondary Focus. Training Guide and Training Knowledge use the agreed eight-category terminology. Asset version eight-categories-1, service-worker cache workoutbibliothek-v32. Deploy backend migration 0011 before the matching frontend.

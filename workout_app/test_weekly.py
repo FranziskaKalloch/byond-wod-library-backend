@@ -53,7 +53,7 @@ class WeeklyAndCatalogTests(TestCase):
 
     def test_expanded_types_movements_focus_and_unbroken_format(self):
         self.login()
-        for category in ['Functional Bodybuilding', 'Mixed Modal', 'Strength under Fatigue', 'Strength Endurance', 'Muscle Endurance']:
+        for category in ['Skill', 'Strength', 'Power', 'Power Endurance', 'Muscular Endurance', 'Metabolic Conditioning', 'Endurance', 'Functional Bodybuilding']:
             response = self.create(category=category, format='Max Unbroken Reps')
             self.assertEqual(response.status_code, 201, response.content)
             self.assertEqual(response.json()['category'], category)
@@ -61,7 +61,7 @@ class WeeklyAndCatalogTests(TestCase):
         response = self.create(collection='barbell', barbellTopics=topics, barbellTypes=['Skill'])
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(set(response.json()['barbellTopics']), set(topics))
-        for term in ['Power', 'MetCon', 'Conditioning', 'Endurance', 'High Rep Workout']:
+        for term in ['Power', 'Power Endurance', 'Mixed Modal', 'Metabolic Conditioning', 'Endurance', 'High Rep Workout']:
             self.assertIn(term, self.client.get('/api/options').json()['focusOptions'])
 
     def test_erg_and_bodyweight_collection_boundaries(self):

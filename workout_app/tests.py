@@ -105,7 +105,7 @@ class LibraryTests(TestCase):
         cues = 'Unilateral upper-body pushing & core stability.\nKeep your midline tight to prevent rotation.'
         for collection in ['main', 'daily', 'gymnastics', 'barbell']:
             with self.subTest(collection=collection):
-                created = self.create(collection=collection, category='Muscle Endurance',
+                created = self.create(collection=collection, category='Muscular Endurance',
                                       workoutDescription=cues, duration=15,
                                       gymTopics=[], gymTypes=['Conditioning'] if collection == 'gymnastics' else [],
                                       barbellTopics=[], barbellTypes=['Conditioning'] if collection == 'barbell' else [])
@@ -157,14 +157,14 @@ class LibraryTests(TestCase):
 
     def test_catalogs_match_frontend(self):
         self.login('reader@example.org')
-        self.assertEqual(len(self.client.get('/api/categories').json()['categories']),11)
+        self.assertEqual(len(self.client.get('/api/categories').json()['categories']),8)
         movements = self.client.get('/api/movements').json()['movements']
         self.assertEqual(len(movements),28)
         self.assertTrue(any(x['name']=='Rings' for x in movements))
         self.assertEqual(self.client.get('/api/options').json()['trainingTypes'],['Skill','Strength','Conditioning','Mixed'])
         focus = self.client.get('/api/options').json()['focusOptions']
         self.assertEqual(len(focus), len(set(focus)))
-        for term in ['Muscle Endurance', 'Functional Bodybuilding', 'Barbell Cycling', 'Mixed Modal Muscle Endurance']:
+        for term in ['Muscular Endurance', 'Functional Bodybuilding', 'Barbell Cycling', 'Mixed Modal Muscular Endurance']:
             self.assertIn(term, focus)
 
     def test_cross_domain_and_partial_validation(self):
@@ -262,7 +262,7 @@ class LibraryTests(TestCase):
 
     def test_unified_workout_types_and_formats(self):
         self.login()
-        types = ['Workout','Skill','Strength','Conditioning','Metabolic Conditioning','Endurance','Muscle Endurance','Functional Bodybuilding','Mixed Modal','Strength under Fatigue','Strength Endurance']
+        types = ['Skill','Strength','Power','Power Endurance','Muscular Endurance','Metabolic Conditioning','Endurance','Functional Bodybuilding']
         self.assertEqual([x['name'] for x in self.client.get('/api/categories').json()['categories']], types)
         for category in types:
             response = self.create(category=category)

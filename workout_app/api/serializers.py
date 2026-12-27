@@ -4,7 +4,7 @@ import unicodedata
 from django.db import models
 from rest_framework import serializers
 from workout_app.models import Workout, Category, Movement
-from workout_app.constants import TRAINING_TYPES, ENTRY_TYPES, LEGACY_FORMATS, EQUIPMENT_ALIASES, LEGACY_CATEGORIES, FOCUS_ALIASES, CATEGORIES, EQUIPMENT_GROUPS
+from workout_app.constants import TRAINING_TYPES, ENTRY_TYPES, LEGACY_FORMATS, EQUIPMENT_ALIASES, LEGACY_CATEGORIES, FOCUS_ALIASES, CATEGORIES, EQUIPMENT_GROUPS, RETIRED_CATEGORIES, CATEGORY_FOCUS
 
 class StrictCharField(serializers.CharField):
     def to_internal_value(self, value):
@@ -47,7 +47,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
 
     def get_entryType(self, instance):
         return {'Skill':'exercise','Strength':'exercise'}.get(instance.category.name,'workout')
-    category = serializers.SlugRelatedField(slug_field='name', queryset=Category.objects.all())
+    category = serializers.SlugRelatedField(slug_field='name', queryset=Category.objects.filter(name__in=CATEGORIES))
     formatConfig = serializers.JSONField(source='format_config', required=False)
     rounds = RoundsField(min_value=1, max_value=1000, allow_null=True, required=False)
     duration = MinutesField(min_value=1, max_value=999, allow_null=True, required=False)
@@ -56,7 +56,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
     workoutDescription = StrictCharField(source='workout_description', max_length=5000, allow_blank=True, required=False)
     movements = text_list()
     equipment = text_list()
-    tags = text_list()
+    tags = serializers.ListField(child=StrictCharField(max_length=500), max_length=101, required=False)
     gymTopics = serializers.SlugRelatedField(source='gym_topics', slug_field='name', many=True, required=False, queryset=Movement.objects.filter(discipline='gymnastics'))
     barbellTopics = serializers.SlugRelatedField(source='barbell_topics', slug_field='name', many=True, required=False, queryset=Movement.objects.filter(discipline='barbell'))
     gymTypes = type_list('gym_types')
@@ -85,7 +85,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
         if isinstance(data.get('category'), str):
             original = data['category']
             data['category'] = original if original in CATEGORIES else LEGACY_CATEGORIES.get(original, original)
-            if old_type in ('exercise', 'skill', 'strength') and original in LEGACY_CATEGORIES and original not in CATEGORIES:
+            if old_type in ('exercise', 'skill', 'strength') and original in LEGACY_CATEGORIES and original not in CATEGORIES and original not in RETIRED_CATEGORIES:
                 types = data.get('gymTypes', []) + data.get('barbellTypes', []) if isinstance(data.get('gymTypes', []), list) and isinstance(data.get('barbellTypes', []), list) else []
                 data['category'] = 'Strength' if old_type == 'strength' or 'Strength' in types else 'Skill'
         if isinstance(data.get('format'), str):
@@ -161,8 +161,14 @@ class WorkoutSerializer(serializers.ModelSerializer):
         for key in ('movements', 'equipment'):
             if key in attrs:
                 attrs[key] = list(dict.fromkeys(EQUIPMENT_ALIASES.get(value, value) for value in attrs[key]))
-        if 'tags' in attrs:
-            attrs['tags'] = list(dict.fromkeys(FOCUS_ALIASES.get(value, value) for value in attrs['tags']))
+        focus = CATEGORY_FOCUS.get(self.initial_data.get('category'))
+        if 'tags' in attrs or focus:
+            tags = attrs.get('tags', self.instance.tags if self.instance else [])
+            attrs['tags'] = list(dict.fromkeys(FOCUS_ALIASES.get(value, value) for value in tags))
+            if focus and focus not in attrs['tags']:
+                attrs['tags'].append(focus)
+            if len(attrs['tags']) > 101:
+                raise serializers.ValidationError({'tags':['Use at most 101 Focus labels, including the preserved category focus.']})
         return attrs
 
     def to_representation(self, instance):

@@ -4,9 +4,9 @@ Django REST API for one shared workout library. Signed-in users can browse; acti
 
 ## Classification
 
-One visible **Workout Type**: Workout, Skill, Strength, Conditioning, Endurance, Muscle Endurance. The existing API key `category` and Category model store this value. The former independent entry type is removed; `entryType` remains an API compatibility value for older clients only.
+One visible **Workout Type**: Workout, Skill, Strength, Conditioning, Metabolic Conditioning, Endurance, Muscle Endurance, Functional Bodybuilding, Mixed Modal, Strength under Fatigue, Strength Endurance. The existing API key `category` and Category model store this value. The former independent entry type is removed; `entryType` remains an API compatibility value for older clients only.
 
-Collections: Workouts, Metcon of the Week, Gymnastic, Barbell, Erg Only, Bodyweight. Gymnastics and Barbell keep independent Training Types and Movement assignments. A movement focus requires a training type. Deadlift is a Barbell Movement.
+Collections: Workouts, Metcon of the Week, Gymnastic, Barbell, Erg Only, Bodyweight. Gymnastics and Barbell keep independent Training Types and Movement assignments. Movement focus and Workout Type are independent. Discipline training types are optional for general workouts; the explicit Gymnastic/Barbell collections still require their matching training type. Deadlift is a Barbell Movement.
 
 Formats: Sets and Reps, For Time, Rounds For Time, Chipper, EMOM, Ladder, AMRAP, Tabata. Rounds For Time requires an integer round count. Historical formats remain readable and editable. Equipment is normalized to English; Focus has presets and custom terms, with DB merged into Dumbbell. Weight is the prescribed load. Score is a preset scoring rule or custom text, not an athlete result.
 
@@ -59,7 +59,7 @@ Paths have no trailing slash. Authentication uses Django session cookies. GET `/
 | POST | `/api/password-reset` | Email recovery, currently deferred; CSRF |
 | POST | `/api/password-reset/validate` | Validate reset link, CSRF |
 | POST | `/api/password-reset/confirm` | Reset password, CSRF |
-| GET | `/api/categories` | Signed in, ten Workout Types |
+| GET | `/api/categories` | Signed in, eleven Workout Types |
 | GET | `/api/movements` | Signed in |
 | GET | `/api/options` | Signed in |
 
@@ -124,9 +124,9 @@ Restart Passenger after saving the private configuration. For STARTTLS on port 5
 
 ### Athlete dashboard
 
-Signed-in users start on Dashboard: a welcome message, their account email, counts of logged sessions and favorites, available workout count and the five latest logs. Actions open the workout, edit its result or navigate to favorites, the library, the full log and timer. New accounts get an empty-state invitation to log their first session. Dashboard refreshes with the connected library every 15 seconds and after personal result/bookmark changes. Logging out or changing accounts clears previous dashboard data; stale responses from another account are ignored.
+Signed-in users start on Dashboard: a welcome message, their account email, Completed Workouts (distinct linked library workouts), Total Sessions (all logs, including standalone timers and snapshots of deleted workouts), Favorites and Recently Completed (latest result per workout, up to five). Actions open the workout, edit its result or navigate to favorites, the library, the full log and timer. New accounts get an empty-state invitation to log their first session. Dashboard refreshes with the connected library every 15 seconds and after personal result/bookmark changes. Logging out or changing accounts clears previous dashboard data; stale responses from another account are ignored.
 
-GET `/api/dashboard` requires authentication and returns `summary` (`totalLogs`, `favorites`, `availableWorkouts`) and `recentLogs` using the existing log serializer. Only the current user's logs and favorite count are queried. Workout totals reflect the shared library. Deleting a workout preserves its historical log snapshot.
+GET `/api/dashboard` requires authentication and returns `summary` (`totalLogs`, `completedWorkouts`, `favorites`, `availableWorkouts`), compatibility `recentLogs` and `recentCompleted` (one latest log per linked workout, with `completionCount`). Only the current user's logs and favorite count are queried. Workout totals reflect the shared library. Deleting a workout preserves its historical log snapshot.
 
 
 ### Project reference
@@ -152,3 +152,12 @@ Erg Only rejects non-cardio/support equipment and Gymnastics/Barbell assignments
 Migration 0008 groups structured Fan Bike, Echo Bike and Assault Bike labels as **Air Bike (Echo / Assault Bike)** and updates Fan Bike wording in public workout fields without changing edit timestamps. Private workout-log snapshots remain historical. Legacy equipment/movement names are normalized and deduplicated on API writes. Deploy migration 0008 before the corresponding frontend release.
 
 Migration 0009 adds optional `format_config` / API `formatConfig`. AMRAP uses `{workSeconds, sets, restSeconds}`; EMOM uses `{intervalSeconds, totalSeconds}`. Values are strict whole numbers; time ranges and complete EMOM intervals are validated. Empty objects preserve legacy workouts; changing format without supplying configuration clears obsolete timing. New workout-log snapshots include configured timing.
+
+
+## Personal completion and workout history
+
+Library cards show Completed · N×, the last result with Rx/Scaled and the best parseable Rx result for the latest comparable logged version. Details list all personal sessions newest first, including notes, the saved prescription and Edit Result. Log Workout Again creates an additional session; edits and deletions refresh cards, details and dashboard. Personal data stays in account-scoped memory and is cleared on sign-out/account changes; late fetches cannot overwrite newer refreshes.
+
+PRs and deltas compare only recognizable Rx results with identical saved prescription, score rule and unit. Time ranks lower; reps, weight, distance and rounds/reps rank higher. Rounds/reps compare as a pair; no reps-to-rounds conversion is inferred. Scaled, custom, time-cap and ambiguous free text remain visible without ranking. Different units are not implicitly converted. Personal Best refers to the latest comparable Rx version.
+
+Migration 0010 adds Metabolic Conditioning without reclassifying existing workouts or changing logs. Gymnastics/Barbell movement focus no longer forces a discipline training type on general workouts. Explicit discipline collections and Erg Only/Bodyweight boundaries retain their validation.

@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Count
 from rest_framework import generics
 from rest_framework.permissions import BasePermission, IsAuthenticated, SAFE_METHODS
 from rest_framework.response import Response
@@ -108,11 +108,23 @@ class Dashboard(APIView):
     permission_classes = [IsAuthenticated]
     def get(self, request):
         logs = WorkoutLog.objects.filter(user=request.user)
+        counts = dict(logs.exclude(workout_id=None).order_by().values('workout_id').annotate(total=Count('pk')).values_list('workout_id', 'total'))
+        recent = []
+        seen = set()
+        for entry in logs.exclude(workout_id=None).iterator():
+            if entry.workout_id in seen:
+                continue
+            seen.add(entry.workout_id)
+            recent.append({**WorkoutLogSerializer(entry).data, 'completionCount': counts[entry.workout_id]})
+            if len(recent) == 5:
+                break
         return Response({
             'summary': {
                 'totalLogs': logs.count(),
+                'completedWorkouts': len(counts),
                 'favorites': Favorite.objects.filter(user=request.user, workout__in=visible_workouts(request.user)).count(),
                 'availableWorkouts': visible_workouts(request.user).count(),
             },
             'recentLogs': WorkoutLogSerializer(logs[:5], many=True).data,
+            'recentCompleted': recent,
         })

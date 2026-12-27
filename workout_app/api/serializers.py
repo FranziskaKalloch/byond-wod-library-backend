@@ -134,7 +134,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
             types = current(f'{domain}_types', [])
             topics = current(f'{domain}_topics', [])
             field = f'{short}Types'
-            if (topics or collection == ('gymnastics' if domain == 'gym' else 'barbell')) and not types:
+            if collection == ('gymnastics' if domain == 'gym' else 'barbell') and not types:
                 errors[field] = ['Select at least one training type.']
             if len(types) != len(set(types)):
                 errors[field] = ['Duplicate values are not allowed.']

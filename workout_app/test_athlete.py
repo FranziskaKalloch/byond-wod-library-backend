@@ -94,3 +94,27 @@ class AthleteTests(TestCase):
         self.assertEqual(self.client.get(path).status_code, 404)
         item = self.create().json()
         self.assertEqual(self.write('post', '/api/logs', dict(base, workoutId=item['id'], timerMode='amrap')).status_code, 400)
+
+    def test_repeated_workout_sessions_are_preserved_and_counted_per_athlete(self):
+        self.login()
+        workout = self.create().json()
+        self.login('reader@example.org')
+        data = {'workoutId':workout['id'], 'performedOn':str(timezone.localdate()), 'scaling':'rx'}
+        ids = []
+        for result in ['13:22', '12:15', '11:32']:
+            response = self.write('post', '/api/logs', {**data, 'result':result})
+            self.assertEqual(response.status_code, 201, response.content)
+            ids.append(response.json()['id'])
+        self.assertEqual(len(set(ids)), 3)
+        self.assertEqual([row['result'] for row in self.client.get('/api/logs').json()['logs']], ['11:32', '12:15', '13:22'])
+        dashboard = self.client.get('/api/dashboard').json()
+        self.assertEqual(dashboard['summary']['completedWorkouts'], 1)
+        self.assertEqual(dashboard['summary']['totalLogs'], 3)
+        self.assertEqual(dashboard['recentCompleted'][0]['completionCount'], 3)
+        self.assertEqual(self.write('patch', '/api/logs/'+ids[-1], {'result':'11:30'}).status_code, 200)
+        self.assertEqual(self.client.get('/api/dashboard').json()['summary']['totalLogs'], 3)
+        self.assertEqual(self.write('delete', '/api/logs/'+ids[0]).status_code, 204)
+        self.assertEqual(self.client.get('/api/dashboard').json()['recentCompleted'][0]['completionCount'], 2)
+        self.login()
+        self.assertEqual(self.client.get('/api/dashboard').json()['summary']['completedWorkouts'], 0)
+        self.assertEqual(self.client.get('/api/logs').json()['logs'], [])

@@ -157,7 +157,7 @@ class LibraryTests(TestCase):
 
     def test_catalogs_match_frontend(self):
         self.login('reader@example.org')
-        self.assertEqual(len(self.client.get('/api/categories').json()['categories']),10)
+        self.assertEqual(len(self.client.get('/api/categories').json()['categories']),11)
         movements = self.client.get('/api/movements').json()['movements']
         self.assertEqual(len(movements),28)
         self.assertTrue(any(x['name']=='Rings' for x in movements))
@@ -169,7 +169,7 @@ class LibraryTests(TestCase):
 
     def test_cross_domain_and_partial_validation(self):
         self.login()
-        for changes in [{'gymTypes':[]},{'gymTopics':['Snatch']},{'barbellTopics':['Snatch']},{'category':'Missing'},{'gymTypes':['Skill','Skill']}]:
+        for changes in [{'gymTypes':[]},{'gymTopics':['Snatch']},{'category':'Missing'},{'gymTypes':['Skill','Skill']}]:
             self.assertEqual(self.create(**changes).status_code,400,changes)
         response = self.create(barbellTopics=['Snatch'],barbellTypes=['Conditioning'])
         self.assertEqual(response.status_code,201,response.content)
@@ -177,6 +177,16 @@ class LibraryTests(TestCase):
         self.assertEqual(self.write('patch',path,{'gymTypes':[]}).status_code,400)
         self.assertEqual(self.write('patch',path,{'gymTypes':['Strength']}).status_code,200)
         self.assertEqual(self.client.get(path).json()['barbellTypes'],['Conditioning'])
+
+    def test_conditioning_movements_do_not_require_discipline_assignment(self):
+        self.login()
+        response = self.create(collection='main', category='Metabolic Conditioning', gymTopics=['Toes-to-Bar'], gymTypes=[], barbellTopics=['Snatch'], barbellTypes=[])
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()['gymTypes'], [])
+        self.assertEqual(response.json()['barbellTypes'], [])
+        self.assertEqual(response.json()['category'], 'Metabolic Conditioning')
+        self.assertEqual(response.json()['gymTopics'], ['Toes-to-Bar'])
+        self.assertEqual(self.write('patch', '/api/workouts/'+response.json()['id'], {'collection':'gymnastics'}).status_code, 400)
 
     def test_field_validation(self):
         self.login()
@@ -252,7 +262,7 @@ class LibraryTests(TestCase):
 
     def test_unified_workout_types_and_formats(self):
         self.login()
-        types = ['Workout','Skill','Strength','Conditioning','Endurance','Muscle Endurance','Functional Bodybuilding','Mixed Modal','Strength under Fatigue','Strength Endurance']
+        types = ['Workout','Skill','Strength','Conditioning','Metabolic Conditioning','Endurance','Muscle Endurance','Functional Bodybuilding','Mixed Modal','Strength under Fatigue','Strength Endurance']
         self.assertEqual([x['name'] for x in self.client.get('/api/categories').json()['categories']], types)
         for category in types:
             response = self.create(category=category)

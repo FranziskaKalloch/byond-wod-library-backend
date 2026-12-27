@@ -1,4 +1,4 @@
-CATEGORIES = ['Workout', 'Skill', 'Strength', 'Conditioning', 'Endurance', 'Muscle Endurance', 'Functional Bodybuilding', 'Mixed Modal', 'Strength under Fatigue', 'Strength Endurance']
+CATEGORIES = ['Workout', 'Skill', 'Strength', 'Conditioning', 'Metabolic Conditioning', 'Endurance', 'Muscle Endurance', 'Functional Bodybuilding', 'Mixed Modal', 'Strength under Fatigue', 'Strength Endurance']
 GYM_TOPICS = ['Toes-to-Bar','Bar Muscle-up','Ring Muscle-up','Handstand Push-ups','Handstand Walk','Wall Walk','Rope Climb','Pull-up','Dip','Rings']
 BARBELL_TOPICS = ['Snatch','Clean','Jerk','Front Squat','Back Squat','Overhead Squat','Deadlift','Thruster','Strict Press','Push Press','Power Clean','Power Snatch','Hang Power Clean','Hang Power Snatch','Push Jerk','Split Jerk','Hang Clean','Hang Snatch']
 TRAINING_TYPES = ['Skill','Strength','Conditioning','Mixed']

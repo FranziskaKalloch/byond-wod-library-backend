@@ -7,6 +7,7 @@ from workout_app.models import Workout, Category, Movement
 from workout_app.constants import TRAINING_TYPES, ENTRY_TYPES, LEGACY_FORMATS, EQUIPMENT_ALIASES, LEGACY_CATEGORIES, FOCUS_ALIASES, CATEGORIES, EQUIPMENT_GROUPS, RETIRED_CATEGORIES, CATEGORY_FOCUS, FORMAT_FEATURES, GYM_TOPIC_ALIASES
 
 from workout_app.focus import normalize_focus
+from workout_app.constants import normalize_equipment
 
 class StrictCharField(serializers.CharField):
     def to_internal_value(self, value):
@@ -150,7 +151,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
                 errors['publishedOn'] = ['Choose the release date before marking a weekly workout Ready.']
         elif current('published_on'):
             errors['publishedOn'] = ['A publication date is only available for Metcon of the Week.']
-        equipment = [EQUIPMENT_ALIASES.get(value, value) for value in current('equipment', [])]
+        equipment = normalize_equipment(current('equipment', []))
         if collection == 'erg':
             allowed = set(EQUIPMENT_GROUPS['Cardio']) | {'Floor', 'Open Space', 'None', 'Mat'}
             if any(value not in allowed for value in equipment):
@@ -165,7 +166,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(errors)
         for key in ('movements', 'equipment'):
             if key in attrs:
-                attrs[key] = list(dict.fromkeys(EQUIPMENT_ALIASES.get(value, value) for value in attrs[key]))
+                attrs[key] = normalize_equipment(attrs[key]) if key == 'equipment' else list(dict.fromkeys(EQUIPMENT_ALIASES.get(value, value) for value in attrs[key]))
         focus = CATEGORY_FOCUS.get(self.initial_data.get('category'))
         if 'tags' in attrs or focus:
             values = list(attrs.get('tags', self.instance.tags if self.instance else []))

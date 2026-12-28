@@ -194,3 +194,8 @@ Gymnastics Movements add Strict Handstand Push-ups and Handstand Hold. Ring Musc
 The Time Range selector replaces manual Max. Time entry with Under 5 min, 5–10 min, 10–20 min and Over 20 min. Boundaries: <5; 5≤t<10; 10≤t≤20; >20. It uses configured total duration including set rests, then upper/fixed Duration, then Time Cap. Unknown durations are excluded only with an active time filter. Personal scores do not affect the selection, and duration does not automatically assign Endurance.
 
 Migration 0012 adds format_features, ensures the Gymnastics catalogue entries and normalizes Focus. Workout IDs, category, primary format, content, timestamps, M2M relations, favorites and logs remain untouched. Unrecognized or retired old free-text tags are intentionally removed from Focus; the private pre-migration SQLite snapshot retains the original state. Reverse data migration does not reconstruct the old tags. Apply the backend migration before the matching frontend. Asset version focus-gymnastics-1, service-worker cache workoutbibliothek-v33; no new public files.
+
+
+### Selection order and equipment normalization
+
+Public Format and Focus catalogues and Equipment groups are alphabetical. Migration 0013 records the reordered Format choices without rewriting workout metadata or historical logs. Equipment writes split comma-separated values, normalize legacy spellings and deduplicate them; the existing individual equipment options remain available. Catalogue reviews of actual workouts are private admin data edits and are not embedded into public migrations or source files.

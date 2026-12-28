@@ -20,11 +20,22 @@ class FocusTests(TestCase):
     write = library_tests.LibraryTests.write
     create = library_tests.LibraryTests.create
 
+    def test_alphabetical_catalogues_and_independent_equipment(self):
+        self.login()
+        options = self.client.get('/api/options').json()
+        for field in ('formats', 'focusOptions'):
+            self.assertEqual(options[field], sorted(options[field], key=str.casefold))
+        for values in options['equipmentGroups'].values():
+            self.assertEqual(values, sorted(values, key=str.casefold))
+        response = self.create(equipment=['Ski Erg, Wall Ball', 'Wall Ball', 'Rowert'])
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()['equipment'], ['Ski Erg', 'Wall Ball', 'Rower'])
+
     def test_fixed_twelve_label_catalogue_and_unknown_focus_rejection(self):
         self.login()
         expected = ['Grip Bias','Bodyweight','Gymnastics','Weightlifting','Barbell Cycling','For Max Load',
                     'Strength','Skill','Carries','Midline','Engine','Accessory']
-        self.assertEqual(self.client.get('/api/options').json()['focusOptions'], expected)
+        self.assertEqual(self.client.get('/api/options').json()['focusOptions'], sorted(expected, key=str.casefold))
         self.assertEqual(self.client.get('/api/options').json()['formatFeatures'], ['Intervals','Interruptions'])
         result = self.create(tags=expected)
         self.assertEqual(result.status_code, 201, result.content)

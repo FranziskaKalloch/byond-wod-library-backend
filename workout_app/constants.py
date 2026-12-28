@@ -25,3 +25,21 @@ GYM_TOPIC_ALIASES = {'Strict Handstand Push Up': 'Strict Handstand Push-ups', 'S
 
 EQUIPMENT_GROUPS = {'Cardio': ['Rower', 'Air Bike (Echo / Assault Bike)', 'Bike Erg', 'Ski Erg', 'Assault Runner'], 'Free Weights': ['Dumbbells', 'Kettlebells', 'Barbell', 'Weight Plates'], 'Gymnastics': ['High Bar', 'Low Bar', 'Rings', 'Rope', 'GHD', 'Parallettes', 'Dip Bars'], 'Odd Objects': ['Odd Objects', 'Sandbags', 'Yoke', 'D-Balls', 'Sled', "Farmer's Handles"], 'Accessories': ['Box', 'Wall', 'Wall Ball', 'Jump Rope', 'AbMat', 'Bench', 'Resistance Bands', 'Weight Vest', 'Mat', 'Floor', 'Open Space', 'None']}
 EQUIPMENT_ALIASES.update({'Carry-Gewichte (Art offen)': 'Odd Objects', 'Carry weights': 'Odd Objects', 'Carry weights (unspecified)': 'Odd Objects', 'Carry Weights': 'Odd Objects', 'Air Runner': 'Assault Runner', 'Skie Erg': 'Ski Erg', 'SkieErg': 'Ski Erg', 'Dip Barren': 'Dip Bars'})
+
+
+# Keep public selection catalogues alphabetical; category and movement order remain deliberate.
+FORMATS = sorted(FORMATS, key=str.casefold)
+FOCUS_OPTIONS = sorted(FOCUS_OPTIONS, key=str.casefold)
+EQUIPMENT_GROUPS = {name: sorted(values, key=str.casefold) for name, values in sorted(EQUIPMENT_GROUPS.items())}
+EQUIPMENT_ALIASES.update({'Ski': 'Ski Erg', 'Rowert': 'Rower'})
+
+def normalize_equipment(values):
+    result = []
+    for value in values:
+        for part in value.split(','):
+            label = part.strip()
+            for _ in range(2):
+                label = EQUIPMENT_ALIASES.get(label, label)
+            if label and label not in result:
+                result.append(label)
+    return result

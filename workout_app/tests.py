@@ -169,12 +169,12 @@ class LibraryTests(TestCase):
 
     def test_cross_domain_and_partial_validation(self):
         self.login()
-        for changes in [{'gymTypes':[]},{'gymTopics':['Snatch']},{'category':'Missing'},{'gymTypes':['Skill','Skill']}]:
+        for changes in [{'gymTopics':['Snatch']},{'category':'Missing'},{'gymTypes':['Skill','Skill']}]:
             self.assertEqual(self.create(**changes).status_code,400,changes)
         response = self.create(barbellTopics=['Snatch'],barbellTypes=['Conditioning'])
         self.assertEqual(response.status_code,201,response.content)
         path = '/api/workouts/'+response.json()['id']
-        self.assertEqual(self.write('patch',path,{'gymTypes':[]}).status_code,400)
+        self.assertEqual(self.write('patch',path,{'gymTypes':[]}).status_code,200)
         self.assertEqual(self.write('patch',path,{'gymTypes':['Strength']}).status_code,200)
         self.assertEqual(self.client.get(path).json()['barbellTypes'],['Conditioning'])
 
@@ -186,7 +186,27 @@ class LibraryTests(TestCase):
         self.assertEqual(response.json()['barbellTypes'], [])
         self.assertEqual(response.json()['category'], 'Metabolic Conditioning')
         self.assertEqual(response.json()['gymTopics'], ['Toes-to-Bar'])
-        self.assertEqual(self.write('patch', '/api/workouts/'+response.json()['id'], {'collection':'gymnastics'}).status_code, 400)
+        self.assertEqual(self.write('patch', '/api/workouts/'+response.json()['id'], {'collection':'gymnastics'}).status_code, 200)
+
+    def test_gymnastics_type_can_be_left_empty_or_cleared_in_any_general_collection(self):
+        self.login()
+        for collection in ['main','gymnastics','barbell','bodyweight']:
+            with self.subTest(collection=collection):
+                response = self.create(collection=collection, gymTypes=[], gymTopics=[],
+                    barbellTypes=['Conditioning'] if collection == 'barbell' else [],
+                    barbellTopics=[], equipment=['Floor'])
+                self.assertEqual(response.status_code, 201, response.content)
+                data = response.json()
+                self.assertEqual(data['gymTypes'], [])
+                path = '/api/workouts/'+data['id']
+                assigned = self.write('patch',path,{'gymTypes':['Conditioning']})
+                self.assertEqual(assigned.status_code, 200, assigned.content)
+                cleared = self.write('patch',path,{'gymTypes':[]})
+                self.assertEqual(cleared.status_code, 200, cleared.content)
+                self.assertEqual(cleared.json()['gymTypes'], [])
+                self.assertEqual(cleared.json()['name'], data['name'])
+                self.assertEqual(cleared.json()['description'], data['description'])
+                self.assertEqual(self.write('patch',path,{'notes':'Update without Gymnastics'}).status_code, 200)
 
     def test_field_validation(self):
         self.login()

@@ -6,7 +6,7 @@ Django REST API for one shared workout library. Signed-in users can browse; acti
 
 One visible **Workout Type**: Skill, Strength, Power, Power Endurance, Muscular Endurance, Metabolic Conditioning, Endurance, Functional Bodybuilding. The existing API key `category` and Category model store this value. The former independent entry type is removed; `entryType` remains an API compatibility value for older clients only.
 
-Collections: Workouts, Metcon of the Week, Gymnastic, Barbell, Erg Only, Bodyweight. Gymnastics and Barbell keep independent Training Types and Movement assignments. Movement focus and Workout Type are independent. Discipline training types are optional for general workouts; the explicit Gymnastic/Barbell collections still require their matching training type. Deadlift is a Barbell Movement.
+Collections: Workouts, Metcon of the Week, Gymnastic, Barbell, Erg Only, Bodyweight. Gymnastics and Barbell keep independent Training Types and Movement assignments. Movement focus and Workout Type are independent. Gymnastics Training Type is optional in every collection, including existing Gymnastic entries. Clearing it removes the entry from the Gymnastics view without changing workout content or movement focus. The explicit Barbell collection still requires a Barbell training type. Deadlift is a Barbell Movement.
 
 Formats: Sets and Reps, For Time, Rounds For Time, Chipper, EMOM, Ladder, AMRAP, Tabata. Rounds For Time requires an integer round count. Historical formats remain readable and editable. Equipment is normalized to English; Focus has presets and custom terms, with DB merged into Dumbbell. Weight is the prescribed load. Score is a preset scoring rule or custom text, not an athlete result.
 
@@ -199,3 +199,5 @@ Migration 0012 adds format_features, ensures the Gymnastics catalogue entries an
 ### Selection order and equipment normalization
 
 Public Format and Focus catalogues and Equipment groups are alphabetical. Migration 0013 records the reordered Format choices without rewriting workout metadata or historical logs. Equipment writes split comma-separated values, normalize legacy spellings and deduplicate them; the existing individual equipment options remain available. Catalogue reviews of actual workouts are private admin data edits and are not embedded into public migrations or source files.
+
+Gymnastics Training Type is optional in the editor, API and JSON import, including entries whose stored collection is `gymnastics`. An empty Gymnastics type list excludes the entry from the Gymnastics view while keeping it in Workouts. No automatic type is assigned from movements or equipment.

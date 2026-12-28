@@ -31,12 +31,12 @@ class FocusTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json()['equipment'], ['Ski Erg', 'Wall Ball', 'Rower'])
 
-    def test_fixed_twelve_label_catalogue_and_unknown_focus_rejection(self):
+    def test_fixed_fourteen_label_catalogue_and_unknown_focus_rejection(self):
         self.login()
         expected = ['Grip Bias','Bodyweight','Gymnastics','Weightlifting','Barbell Cycling','For Max Load',
-                    'Strength','Skill','Carries','Midline','Engine','Accessory']
+                    'Strength','Skill','Carries','Midline','Engine','Accessory','Endurance','Functional Bodybuilding']
         self.assertEqual(self.client.get('/api/options').json()['focusOptions'], sorted(expected, key=str.casefold))
-        self.assertEqual(self.client.get('/api/options').json()['formatFeatures'], ['Intervals','Interruptions'])
+        self.assertEqual(self.client.get('/api/options').json()['formatFeatures'], ['Intervals'])
         result = self.create(tags=expected)
         self.assertEqual(result.status_code, 201, result.content)
         self.assertEqual(result.json()['tags'], expected)
@@ -52,29 +52,63 @@ class FocusTests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         data = response.json()
         self.assertEqual(data['format'], 'For Time')
-        self.assertEqual(data['formatFeatures'], ['Intervals','Interruptions'])
+        self.assertEqual(data['formatFeatures'], ['Intervals'])
         self.assertEqual(data['tags'], ['Gymnastics','Accessory','Grip Bias','Strength'])
         self.assertEqual(data['gymTopics'], [])
         self.assertEqual(data['gymTypes'], [])
         self.login('reader@example.org')
         logged = self.write('post','/api/logs',{'workoutId':data['id'], 'performedOn':str(timezone.localdate()), 'result':'12:00'})
         self.assertEqual(logged.status_code, 201, logged.content)
-        self.assertTrue(logged.json()['prescription'].startswith('For Time · Intervals · Interruptions\n'))
+        self.assertTrue(logged.json()['prescription'].startswith('For Time · Intervals\n'))
 
     def test_format_feature_validation_partial_update_and_deduplication(self):
         self.login()
         for value in [['Unknown'], 'Intervals', [True], ['Intervals']*3]:
             self.assertEqual(self.create(formatFeatures=value).status_code, 400, value)
-        entry = self.create(formatFeatures=['Interruptions','Interruptions'], tags=['Accessory']).json()
+        entry = self.create(formatFeatures=['Intervals','Intervals'], tags=['Accessory']).json()
         path = '/api/workouts/'+entry['id']
-        self.assertEqual(entry['formatFeatures'], ['Interruptions'])
+        self.assertEqual(entry['formatFeatures'], ['Intervals'])
         patched = self.write('patch',path,{'name':'Keep format metadata'}).json()
-        self.assertEqual(patched['formatFeatures'], ['Interruptions'])
+        self.assertEqual(patched['formatFeatures'], ['Intervals'])
         patched = self.write('patch',path,{'tags':['Intervals','Accessory']}).json()
-        self.assertEqual(patched['formatFeatures'], ['Interruptions','Intervals'])
+        self.assertEqual(patched['formatFeatures'], ['Intervals'])
         self.assertEqual(patched['tags'], ['Accessory'])
         patched = self.write('patch',path,{'formatFeatures':[]}).json()
         self.assertEqual(patched['formatFeatures'], [])
+
+    def test_accessory_format_and_new_focus_survive_api_roundtrip(self):
+        self.login()
+        response = self.create(format='Accessory', tags=['Endurance','Functional Bodybuilding','Accessory'],
+                               formatFeatures=['Interruptions','Intervals'])
+        self.assertEqual(response.status_code, 201, response.content)
+        data = response.json()
+        self.assertEqual(data['format'], 'Accessory')
+        self.assertEqual(data['tags'], ['Endurance','Functional Bodybuilding','Accessory'])
+        self.assertEqual(data['formatFeatures'], ['Intervals'])
+        self.assertEqual(self.client.get('/api/workouts/'+data['id']).json(), data)
+
+    def test_remove_interruptions_migration_changes_only_features_and_is_repeatable(self):
+        from django.apps import apps
+        from types import SimpleNamespace
+        from workout_app.models import WorkoutLog, Favorite
+        self.login()
+        data = self.create(format='For Time', tags=['Engine'], gymTopics=['Handstand Hold']).json()
+        workout = Workout.objects.get(pk=data['id'])
+        Workout.objects.filter(pk=workout.pk).update(format_features=['Interruptions','Intervals'])
+        self.write('post','/api/logs',{'workoutId':data['id'], 'performedOn':str(timezone.localdate()), 'result':'12:00'})
+        self.write('put','/api/favorites/'+data['id'],{'favorite':True})
+        before = Workout.objects.values().get(pk=workout.pk)
+        logs = list(WorkoutLog.objects.values())
+        favorites = list(Favorite.objects.values())
+        relations = list(workout.gym_topics.values_list('pk',flat=True))
+        module = importlib.import_module('workout_app.migrations.0014_accessory_format_focus_options')
+        for _ in range(2):
+            module.remove_interruptions(apps, SimpleNamespace(connection=connection))
+            after = Workout.objects.values().get(pk=workout.pk)
+            self.assertEqual(after, {**before, 'format_features':['Intervals']})
+            self.assertEqual(list(WorkoutLog.objects.values()), logs)
+            self.assertEqual(list(Favorite.objects.values()), favorites)
+            self.assertEqual(list(workout.gym_topics.values_list('pk',flat=True)), relations)
 
     def test_gymnastics_variants_are_independent_movements_with_existing_training_types(self):
         self.login()
@@ -123,8 +157,9 @@ class FocusMigrationTests(TransactionTestCase):
             logs = list(Log.objects.order_by('pk').values())
             favorites = list(Favorite.objects.order_by('pk').values())
             executor = MigrationExecutor(connection)
-            executor.migrate(latest)
-            apps = executor.loader.project_state(latest).apps
+            target = [('workout_app','0012_focus_format_features_gymnastics')]
+            executor.migrate(target)
+            apps = executor.loader.project_state(target).apps
             Updated = apps.get_model('workout_app','Workout')
             current = Updated.objects.get(pk=workout.pk)
             after = Updated.objects.values().get(pk=workout.pk)

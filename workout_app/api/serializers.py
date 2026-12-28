@@ -87,6 +87,8 @@ class WorkoutSerializer(serializers.ModelSerializer):
                 data[key] = re.sub(r'\bFan Bike\b', 'Air Bike', original, flags=re.IGNORECASE) if limit and len(updated) > limit else updated
         if isinstance(data.get('gymTopics'), list):
             data['gymTopics'] = [GYM_TOPIC_ALIASES.get(value, value) if isinstance(value, str) else value for value in data['gymTopics']]
+        if isinstance(data.get('formatFeatures'), list):
+            data['formatFeatures'] = [value for value in data['formatFeatures'] if value not in ('Interruptions', 'Interruption', 'interuptions', 'Unterbrechungen')]
         old_type = data.pop('entryType', None)
         if isinstance(data.get('category'), str):
             original = data['category']

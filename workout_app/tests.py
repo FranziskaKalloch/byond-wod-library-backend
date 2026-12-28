@@ -159,12 +159,12 @@ class LibraryTests(TestCase):
         self.login('reader@example.org')
         self.assertEqual(len(self.client.get('/api/categories').json()['categories']),8)
         movements = self.client.get('/api/movements').json()['movements']
-        self.assertEqual(len(movements),28)
+        self.assertEqual(len(movements),30)
         self.assertTrue(any(x['name']=='Rings' for x in movements))
         self.assertEqual(self.client.get('/api/options').json()['trainingTypes'],['Skill','Strength','Conditioning','Mixed'])
         focus = self.client.get('/api/options').json()['focusOptions']
         self.assertEqual(len(focus), len(set(focus)))
-        for term in ['Muscular Endurance', 'Functional Bodybuilding', 'Barbell Cycling', 'Mixed Modal Muscular Endurance']:
+        for term in ['Accessory', 'Grip Bias', 'Barbell Cycling', 'Gymnastics']:
             self.assertIn(term, focus)
 
     def test_cross_domain_and_partial_validation(self):

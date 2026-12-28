@@ -30,6 +30,7 @@ class Workout(models.Model):
     format = models.CharField(max_length=40, choices=[(x,x) for x in FORMATS + LEGACY_SUPPORTED_FORMATS])
     rounds = models.PositiveSmallIntegerField(null=True, blank=True)
     format_config = models.JSONField(default=dict, blank=True)
+    format_features = models.JSONField(default=list, blank=True)
     duration = models.FloatField(null=True, blank=True)
     duration_max = models.FloatField(null=True, blank=True)
     cap = models.FloatField(null=True, blank=True)
@@ -70,6 +71,9 @@ class Workout(models.Model):
             interval = c['intervalSeconds']
             heading = 'EMOM' if interval == 60 else f'E{interval // 60}MOM' if interval % 60 == 0 else f'Every {clock(interval)}'
             heading += f" · {clock(c['totalSeconds'])} total"
+        features = [value for value in self.format_features if value != self.format]
+        if features:
+            heading = (heading or self.format) + ' · ' + ' · '.join(features)
         return heading + '\n' + self.description if heading else self.description
 
 

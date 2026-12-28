@@ -5,7 +5,7 @@ from rest_framework.permissions import BasePermission, IsAuthenticated, SAFE_MET
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from workout_app.models import Workout, Category, Movement
-from workout_app.constants import ENTRY_TYPES, COLLECTIONS, CATEGORIES, TRAINING_TYPES, FORMATS, SCORE_OPTIONS, FOCUS_OPTIONS, EQUIPMENT_GROUPS
+from workout_app.constants import ENTRY_TYPES, COLLECTIONS, CATEGORIES, TRAINING_TYPES, FORMATS, SCORE_OPTIONS, FOCUS_OPTIONS, EQUIPMENT_GROUPS, FORMAT_FEATURES, GYM_TOPICS, BARBELL_TOPICS
 from .serializers import WorkoutSerializer
 
 from workout_app.visibility import visible_workouts
@@ -51,11 +51,14 @@ class Categories(APIView):
 
 class Movements(APIView):
     def get(self, request):
-        return Response({'movements':list(Movement.objects.order_by('pk').values('id','name','discipline'))})
+        rows = list(Movement.objects.order_by('pk').values('id','name','discipline'))
+        order = {(discipline, name): index for discipline, names in [('gymnastics', GYM_TOPICS), ('barbell', BARBELL_TOPICS)] for index, name in enumerate(names)}
+        rows.sort(key=lambda row: (row['discipline'] != 'gymnastics', order.get((row['discipline'], row['name']), 10000), row['name']))
+        return Response({'movements':rows})
 
 class Options(APIView):
     def get(self, request):
-        return Response({'workoutTypes':CATEGORIES, 'entryTypes':[{'value':k,'label':v} for k,v in ENTRY_TYPES.items()], 'collections':[{'value':k,'label':v} for k,v in COLLECTIONS.items()], 'trainingTypes':TRAINING_TYPES, 'formats':FORMATS, 'scoreOptions':SCORE_OPTIONS, 'focusOptions':FOCUS_OPTIONS, 'equipmentGroups':EQUIPMENT_GROUPS})
+        return Response({'workoutTypes':CATEGORIES, 'entryTypes':[{'value':k,'label':v} for k,v in ENTRY_TYPES.items()], 'collections':[{'value':k,'label':v} for k,v in COLLECTIONS.items()], 'trainingTypes':TRAINING_TYPES, 'formats':FORMATS, 'scoreOptions':SCORE_OPTIONS, 'focusOptions':FOCUS_OPTIONS, 'formatFeatures':FORMAT_FEATURES, 'equipmentGroups':EQUIPMENT_GROUPS})
 
 
 from django.shortcuts import get_object_or_404

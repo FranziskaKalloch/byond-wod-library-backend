@@ -6,6 +6,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase, TestCase, override_settings
 from workout_app import tests as library_tests
 from workout_app.constants import CATEGORIES, RETIRED_CATEGORIES, CATEGORY_FOCUS
+from workout_app.focus import normalize_focus
 from workout_app.models import Category
 
 
@@ -34,7 +35,7 @@ class CategoryAPITests(TestCase):
                 self.assertEqual(response.json()['category'], target)
                 self.assertIn('Grip Bias', response.json()['tags'])
                 if original in CATEGORY_FOCUS:
-                    self.assertIn(CATEGORY_FOCUS[original], response.json()['tags'])
+                    self.assertTrue(all(tag in response.json()['tags'] for tag in normalize_focus([CATEGORY_FOCUS[original]])[0]))
 
     def test_old_category_patch_keeps_existing_tags_and_deduplicates(self):
         self.login()
@@ -43,12 +44,12 @@ class CategoryAPITests(TestCase):
         response = self.write('patch', path, {'category':'Mixed Modal'})
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()['category'], 'Metabolic Conditioning')
-        self.assertEqual(response.json()['tags'], ['Grip Bias', 'Mixed Modal'])
+        self.assertEqual(response.json()['tags'], ['Grip Bias'])
         response = self.write('patch', path, {'category':'Strength under Fatigue'})
         self.assertEqual(response.json()['category'], 'Strength')
-        self.assertEqual(response.json()['tags'], ['Grip Bias', 'Mixed Modal', 'Strength under Fatigue'])
+        self.assertEqual(response.json()['tags'], ['Grip Bias', 'Strength'])
         response = self.write('patch', path, {'tags':['Muscle Endurance', 'Strength Endurance', 'Conditioning', 'MetCon']})
-        self.assertEqual(response.json()['tags'], ['Muscular Endurance', 'Metabolic Conditioning'])
+        self.assertEqual(response.json()['tags'], ['Engine'])
 
     def test_removed_categories_cannot_be_reintroduced_as_new_catalogue_values(self):
         self.login()
@@ -61,7 +62,8 @@ class EightCategoryMigrationTests(TransactionTestCase):
     def test_all_workouts_relations_snapshots_and_timestamps_survive(self):
         previous = [('workout_app', '0010_metabolic_conditioning')]
         executor = MigrationExecutor(connection)
-        latest = executor.loader.graph.leaf_nodes()
+        latest = [('workout_app', '0011_eight_workout_categories')]
+        leaf = executor.loader.graph.leaf_nodes()
         try:
             executor.migrate(previous)
             apps = executor.loader.project_state(previous).apps
@@ -117,4 +119,4 @@ class EightCategoryMigrationTests(TransactionTestCase):
                 module.consolidate_categories(apps, editor)
             self.assertEqual(list(Workout.objects.order_by('pk').values()), snapshot)
         finally:
-            MigrationExecutor(connection).migrate(latest)
+            MigrationExecutor(connection).migrate(leaf)

@@ -61,7 +61,7 @@ class WeeklyAndCatalogTests(TestCase):
         response = self.create(collection='barbell', barbellTopics=topics, barbellTypes=['Skill'])
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(set(response.json()['barbellTopics']), set(topics))
-        for term in ['Power', 'Power Endurance', 'Mixed Modal', 'Metabolic Conditioning', 'Endurance', 'High Rep Workout']:
+        for term in ['Engine', 'Weightlifting', 'Accessory', 'For Max Load', 'Midline']:
             self.assertIn(term, self.client.get('/api/options').json()['focusOptions'])
 
     def test_erg_and_bodyweight_collection_boundaries(self):

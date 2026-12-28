@@ -4,7 +4,9 @@ import unicodedata
 from django.db import models
 from rest_framework import serializers
 from workout_app.models import Workout, Category, Movement
-from workout_app.constants import TRAINING_TYPES, ENTRY_TYPES, LEGACY_FORMATS, EQUIPMENT_ALIASES, LEGACY_CATEGORIES, FOCUS_ALIASES, CATEGORIES, EQUIPMENT_GROUPS, RETIRED_CATEGORIES, CATEGORY_FOCUS
+from workout_app.constants import TRAINING_TYPES, ENTRY_TYPES, LEGACY_FORMATS, EQUIPMENT_ALIASES, LEGACY_CATEGORIES, FOCUS_ALIASES, CATEGORIES, EQUIPMENT_GROUPS, RETIRED_CATEGORIES, CATEGORY_FOCUS, FORMAT_FEATURES, GYM_TOPIC_ALIASES
+
+from workout_app.focus import normalize_focus
 
 class StrictCharField(serializers.CharField):
     def to_internal_value(self, value):
@@ -49,6 +51,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
         return {'Skill':'exercise','Strength':'exercise'}.get(instance.category.name,'workout')
     category = serializers.SlugRelatedField(slug_field='name', queryset=Category.objects.filter(name__in=CATEGORIES))
     formatConfig = serializers.JSONField(source='format_config', required=False)
+    formatFeatures = serializers.ListField(child=serializers.ChoiceField(choices=FORMAT_FEATURES), source='format_features', max_length=2, required=False)
     rounds = RoundsField(min_value=1, max_value=1000, allow_null=True, required=False)
     duration = MinutesField(min_value=1, max_value=999, allow_null=True, required=False)
     durationMax = MinutesField(source="duration_max", min_value=1, max_value=999, allow_null=True, required=False)
@@ -68,7 +71,7 @@ class WorkoutSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Workout
-        fields = ['id','name','entryType','collection','category','format','rounds','formatConfig','duration','durationMax','cap','description','workoutDescription','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','weeklyNumber','load','scaling','score','source','notes','status','createdAt','updatedAt']
+        fields = ['id','name','entryType','collection','category','format','rounds','formatConfig','formatFeatures','duration','durationMax','cap','description','workoutDescription','movements','equipment','tags','gymTopics','gymTypes','barbellTopics','barbellTypes','publishedOn','weeklyNumber','load','scaling','score','source','notes','status','createdAt','updatedAt']
         read_only_fields = ['id']
 
     def to_internal_value(self, data):
@@ -81,6 +84,8 @@ class WorkoutSerializer(serializers.ModelSerializer):
                 updated = re.sub(r'\bFan Bike\b', 'Air Bike (Echo / Assault Bike)', original, flags=re.IGNORECASE)
                 limit = self.fields[key].max_length
                 data[key] = re.sub(r'\bFan Bike\b', 'Air Bike', original, flags=re.IGNORECASE) if limit and len(updated) > limit else updated
+        if isinstance(data.get('gymTopics'), list):
+            data['gymTopics'] = [GYM_TOPIC_ALIASES.get(value, value) if isinstance(value, str) else value for value in data['gymTopics']]
         old_type = data.pop('entryType', None)
         if isinstance(data.get('category'), str):
             original = data['category']
@@ -163,12 +168,17 @@ class WorkoutSerializer(serializers.ModelSerializer):
                 attrs[key] = list(dict.fromkeys(EQUIPMENT_ALIASES.get(value, value) for value in attrs[key]))
         focus = CATEGORY_FOCUS.get(self.initial_data.get('category'))
         if 'tags' in attrs or focus:
-            tags = attrs.get('tags', self.instance.tags if self.instance else [])
-            attrs['tags'] = list(dict.fromkeys(FOCUS_ALIASES.get(value, value) for value in tags))
-            if focus and focus not in attrs['tags']:
-                attrs['tags'].append(focus)
-            if len(attrs['tags']) > 101:
-                raise serializers.ValidationError({'tags':['Use at most 101 Focus labels, including the preserved category focus.']})
+            values = list(attrs.get('tags', self.instance.tags if self.instance else []))
+            if focus:
+                values.append(focus)
+            try:
+                attrs['tags'], inferred_features = normalize_focus(values)
+            except ValueError as error:
+                raise serializers.ValidationError({'tags':[str(error)]})
+            if inferred_features:
+                attrs['format_features'] = list(dict.fromkeys([*current('format_features', []), *inferred_features]))
+        if 'format_features' in attrs:
+            attrs['format_features'] = list(dict.fromkeys(attrs['format_features']))
         return attrs
 
     def to_representation(self, instance):
